@@ -36,4 +36,10 @@ void showProvisioningScreen();
 /** Same layout with a demo status line (what main.cpp shows at boot). */
 void showDemoScreen();
 
+/** Usage dashboard: 5h/weekly arcs, balance, sync button (phase 5). */
+void showDashboard();
+
+/** millis() of the last touch press (0 = none yet) — idle blanking input. */
+uint32_t lastTouchMs();
+
 }  // namespace ui
