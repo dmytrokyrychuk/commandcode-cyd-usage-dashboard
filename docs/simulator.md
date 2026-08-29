@@ -19,10 +19,10 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
 - **Shared screen module.** `src/ui/dashboard.cpp` was extracted verbatim from
   `src/ui/display.cpp` (commit 53aeecb). Firmware and sim compile the same
   file; only the data wiring differs — the firmware supplies `cc::latest()`,
-  `net::modeName()` and `cc::requestRefresh` through the setters in
-  `dashboard.h` (data, age text, net info, refresh callback); the sim supplies
-  fixture snapshots. Arduino headers are banned from `dashboard.{h,cpp}` —
-  that's what makes it host-compilable.
+  `cc::syncProgress()`, `net::` values and `cc::requestRefresh` through the
+  setters in `dashboard.h` (data, progress bar, net info, refresh callback);
+  the sim supplies fixture snapshots. Arduino headers are banned from
+  `dashboard.{h,cpp}` — that's what makes it host-compilable.
 - **Real parser path.** The sim parses fixtures with `cc_parse.cpp` +
   ArduinoJson v7, i.e. the exact firmware data path. A renamed schema field
   that the fixtures still contain will render wrong in the sim *and* in the
@@ -31,11 +31,16 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
   only and asserts screen/row colors plus the *segment count* of each of the
   three 24-segment bars (emerald `0x10b981` filled, dim `0x143226` unfilled):
   the ok scenario must light 10/14/8, the degraded one 24/0/0 (the >100%
-  display guard clamps the bar to full). The
-  geometry constants are mirrored from `src/ui/dashboard.cpp` (rows at
-  y=20/82/144, 10×16 segments on a 12px pitch from x=17), so a layout drift
-  fails loudly instead of silently sampling the gap. The dashboard has no
-  entry animation, so renders are deterministic per scenario.
+  display guard clamps the bar to full). The geometry constants are mirrored
+  from `src/ui/dashboard.cpp` (rows at y=20/82/144, 10×16 segments on a 12px
+  pitch from x=17), so a layout drift fails loudly instead of silently
+  sampling the gap. The dashboard has no entry animation, so renders are
+  deterministic per scenario.
+- **Progress-strip assertions.** The 5 px sync-progress bar (`kProgH`, full
+  width at y=0..4) replaced the old header timer line. `sim_check.py` counts
+  status-colored pixels along y=2 (ok: 144 px emerald at fake 45% progress;
+  degraded: full-width amber at 100%) and asserts the strip stops exactly at
+  y=4 — the old (2,2) screen-bg sample now sits under the bar.
 - **Pager-aware pill assertions.** The screen is now a two-page horizontal
   scroll-snap pager (dashboard at x=0, network info at x=320; `ccyd_sim
   --page info` scrolls to page 1 before shooting). `sim_check.py` counts the

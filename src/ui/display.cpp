@@ -275,14 +275,7 @@ void showDashboard() {
     // before the first poll completes, so cc::latest() is still an empty
     // snapshot then — a static copy froze every field at "n/a" forever.
     ui::setDashboardDataProvider(cc::latest);
-    ui::setDashboardAgeText([]() -> const char* {
-        static char buf[40];
-        // '-' not '·': U+00B7 is outside LVGL's built-in Montserrat ASCII
-        // range and renders as a tofu box.
-        snprintf(buf, sizeof buf, "%s - %s", net::modeName(),
-                 cc::lastSyncText().c_str());
-        return buf;
-    });
+    ui::setDashboardProgressCb(cc::syncProgress);
     ui::setDashboardNetInfoCb([]() -> ui::NetInfo {
         static char ssidBuf[40], ipBuf[24];
         snprintf(ssidBuf, sizeof ssidBuf, "%s", net::ssid().c_str());

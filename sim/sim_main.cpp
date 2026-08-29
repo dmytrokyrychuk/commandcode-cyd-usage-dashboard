@@ -117,7 +117,7 @@ std::string slurp(const std::string& p) {
 std::string g_dataDir = "data";
 bool        g_dataExplicit = false;
 bool        g_degraded = false;
-const char* g_age = "";
+float       g_prog = 0.f;  // fake sync-cycle progress for the top 5px bar
 
 // README/docs run the binary from the repo root (./sim/build/ccyd_sim), where
 // the CWD-relative default "data" doesn't exist -> silent blank render. When
@@ -138,7 +138,7 @@ std::string resolveDataDir(const std::string& want) {
     return want;
 }
 
-const char* ageCb() { return g_age; }
+float progCb() { return g_prog; }
 
 // Fake network status for the info page (firmware supplies net:: values).
 ui::NetInfo fakeNet() { return {"SIM-Lab-5G", "192.168.1.42", "Station"}; }
@@ -163,7 +163,7 @@ cc::UsageSnapshot buildSnapshot(bool degraded) {
         s.fiveHour.resetAtEpoch = static_cast<uint32_t>(std::time(nullptr)) + 42 * 60;
         s.fiveHour.present = true;
         s.status = cc::Status::Partial;
-        g_age = "SIM - partial";
+        g_prog = 1.0f;  // overdue -> bar full, amber (Partial)
     } else {
         feed("whoami_full.json", cc::parse::whoami);
         feed("credits_full.json", cc::parse::credits);
@@ -189,14 +189,14 @@ cc::UsageSnapshot buildSnapshot(bool degraded) {
         s.totalCost = 36.0f;      // 36 / (36 + 75.99) = 32% -> 8/24 segments
         s.totalCount = 1234;
         s.periodEndEpoch = s.fetchedAtEpoch + 3 * 86400 + 5 * 3600;  // 3d 5h
-        g_age = "SIM - ok";
+        g_prog = 0.45f;  // mid-cycle -> 45/100 of the top strip, green (Ok)
     }
     return s;
 }
 
 void loadScenario() {
     ui::setDashboardData(buildSnapshot(g_degraded));
-    ui::setDashboardAgeText(ageCb);
+    ui::setDashboardProgressCb(progCb);
     ui::buildDashboard();
 }
 

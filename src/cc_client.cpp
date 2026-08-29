@@ -178,6 +178,21 @@ String lastSyncText() {
     return String(age / 3600) + " h ago";
 }
 
+// 0..1 fill of the dashboard's top progress strip: how far into the current
+// refresh cycle we are. 0 right after a sync, 1 when the next poll is due
+// (or overdue / never synced — the bar stays full until data lands).
+// Time-based, not cycle-accurate during backoff (error states recolor the
+// bar anyway); clock skew (age<0, pre-NTP) reads 0.
+float syncProgress() {
+    const UsageSnapshot s = latest();
+    if (!s.fetchedAtEpoch) return 1.f;
+    const uint32_t nowEpoch = static_cast<uint32_t>(time(nullptr));
+    const int32_t age = static_cast<int32_t>(nowEpoch - s.fetchedAtEpoch);
+    const uint16_t period = config::current().refreshSec;  // >= 15 (floor)
+    if (age < 0 || period == 0) return 0.f;
+    return static_cast<float>(age) / static_cast<float>(period);
+}
+
 Status lastStatus() { return latest().status; }
 
 void requestRefresh() { g_refreshNow = true; }

@@ -23,6 +23,10 @@ UsageSnapshot latest();
 /** "42 s ago" style, relative to now. Returns "never" if unsynced. */
 String lastSyncText();
 
+/** 0..1 progress through the current refresh cycle (dashboard top bar).
+ *  1 = never synced / overdue; clamped callers may see > 1 when overdue. */
+float syncProgress();
+
 Status lastStatus();
 
 /** Force the next poll immediately (touch 'refresh' button / web action). */

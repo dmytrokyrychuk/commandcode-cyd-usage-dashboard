@@ -29,13 +29,13 @@ ROLES = {
     "233043": ("Button background", "Sync button (info page)"),
     "1f2937": ("Track / heartbeat-off", "boot arc track, dim heart dot"),
     "e5e7eb": ("Primary text", "values, title, button label"),
-    "9ca3af": ("Muted text", "header line, clock"),
+    "9ca3af": ("Muted text", "boot-screen demo clock"),
     "8b96a5": ("Row titles", "'5-HOUR LIMIT' / 'WEEKLY LIMIT' / 'MONTHLY LIMIT'"),
     "6b7280": ("Hint text", "reset countdowns, demo caption"),
     "38bdf8": ("Accent sky", "boot demo arc indicator, knob, demo %"),
-    "22c55e": ("OK / balance", "green status, balance text, heartbeat"),
-    "fbbf24": ("Warning", "amber status header + >=70% bar fill, boot status text"),
-    "ef4444": ("Critical", "red status header + >=90% bar fill"),
+    "22c55e": ("OK / balance", "green status, balance text, heartbeat, progress bar"),
+    "fbbf24": ("Warning", "amber progress bar / >=70% bar fill, boot status text"),
+    "ef4444": ("Critical", "red progress bar / >=90% bar fill, clamped '100%+' label"),
     "10b981": ("Bar fill", "emerald segment, usage < 70%"),
     "143226": ("Bar track", "unfilled segment = 15% emerald over card bg, flattened RGB565-exact"),
 }
@@ -104,8 +104,10 @@ def build_mockup(title, caption, approx):
     <figcaption><b>{title}</b><span>{caption}</span></figcaption>
     <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="{title}"
          style="background:#{screen};image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
-    <!-- d_hdr: TOP_LEFT 8,4, montserrat_14, OK-status green -->
-    <text x="8" y="19" font-size="12" fill="#{green}">Claude Max - synced 12s ago</text>
+    <!-- d_bar: 320x5 sync-progress strip pinned TOP_LEFT 0,0 (the header
+         timer it replaced is gone); emerald indicator over a transparent
+         track, mockup shows 45% of the refresh cycle elapsed -->
+    <rect x="0" y="0" width="144" height="5" fill="#{green}"/>
 {row_svg(0, "5-HOUR LIMIT", "43%", 10, "Resets in 42m", fill)}
 {row_svg(1, "WEEKLY LIMIT", "60%", 14, "Resets in 3d 0h", fill)}
 {row_svg(2, "MONTHLY LIMIT", "84%", 20, "Resets on Sep 1", warm)}

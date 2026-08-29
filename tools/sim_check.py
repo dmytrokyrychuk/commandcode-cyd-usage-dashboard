@@ -105,10 +105,25 @@ def main():
     for name, x, y in [("row 0", 200, 30), ("row 2", 200, 196)]:
         got = px(w, img, x, y)
         assert near(got, CARD), f"{name} bg wrong: {got}"
-    got = px(w, img, 2, 2)
-    assert near(got, SCREEN), f"screen bg wrong: {got}"
 
     if not info:
+        # Top 5 px sync-progress strip (kProgH): pinned at y=0..4 full width.
+        # sim_main fake progress: ok=0.45 (144 px emerald), degraded=1.0
+        # (320 px amber — status color follows cc::Status). Bar track is
+        # transparent, so pixels past the fill must stay screen bg. This
+        # replaces the old (2,2) screen-bg sample, which the strip overlays.
+        want_col = AMBER if degraded else GREEN
+        y = 2
+        lit = sum(1 for x in range(320) if near(px(w, img, x, y), want_col, 12))
+        exp = 320 if degraded else 144        # round(p * 320), p from sim_main
+        assert abs(lit - exp) <= 2, f"progress strip fill {lit}px, expected ~{exp}"
+        if not degraded:  # ok scenario: partial fill -> bg beyond the strip
+            assert near(px(w, img, 310, y), SCREEN), "progress strip too wide"
+        # exact 5 px height: row 3 (y=6..10) must stay screen bg
+        for yy in (5, 6, 10):
+            assert near(px(w, img, 160, yy), SCREEN), f"strip bleeds to y={yy}"
+        print(f"progress strip: {lit}px at y={y}, height exact 5")
+
         # bars: every segment must classify as fill or dim (a '?' or 'card' in
         # the band means the geometry drifted from dashboard.cpp's constants).
         for i in range(ROWS):

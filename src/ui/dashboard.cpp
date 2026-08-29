@@ -31,7 +31,7 @@ namespace {
 // Injectable data sources (sim vs firmware), see dashboard.h.
 cc::UsageSnapshot g_snap;
 cc::UsageSnapshot (*g_dataCb)() = nullptr;
-const char* (*g_ageCb)() = nullptr;
+float (*g_progCb)() = nullptr;  // 0..1 sync-progress for the top bar
 void (*g_refreshCb)() = nullptr;
 NetInfo (*g_netCb)() = nullptr;
 
@@ -44,8 +44,7 @@ constexpr uint32_t kColBorder = 0x232b38;  // row chrome border
 constexpr uint32_t kColTitle  = 0x8b96a5;  // "5-HOUR LIMIT"
 constexpr uint32_t kColPct    = 0xe5e7eb;  // right-aligned percent
 constexpr uint32_t kColHint   = 0x6b7280;  // reset caption
-constexpr uint32_t kColMuted  = 0x9ca3af;  // header until status-colored
-constexpr uint32_t kColOk     = 0x22c55e;  // balance
+constexpr uint32_t kColOk     = 0x22c55e;  // balance / healthy progress bar
 constexpr uint32_t kColBtn    = 0x233043;  // sync button bg
 constexpr uint32_t kColFill   = 0x10b981;  // emerald: < 70%
 constexpr uint32_t kColWarm   = 0xfbbf24;  // amber: 70-89%
@@ -70,8 +69,9 @@ constexpr int kSegW   = 10;
 constexpr int kSegH   = 16;
 constexpr int kSegGap = 2;
 constexpr int kBarW   = kSegs * kSegW + (kSegs - 1) * kSegGap;  // 286
+constexpr int kProgH  = 5;    // top sync-progress strip height (exact px)
 
-lv_obj_t *d_hdr = nullptr;
+lv_obj_t *d_bar = nullptr;   // 5 px sync-progress strip, screen top
 lv_obj_t *d_bal = nullptr;
 lv_obj_t *i_ssid = nullptr;
 lv_obj_t *i_ip = nullptr;
@@ -274,19 +274,28 @@ void renderRow(int idx, const cc::WindowLimit& w) {
     lv_label_set_text(row.reset, buf);
 }
 
+// Maps the provider's 0..1 cycle fraction onto the bar: 0 = just synced
+// (empty), 1 = next poll due (full). Extremes snap so LVGL's rounded
+// indicator never leaves a 1-px stub at rest.
+void renderProgress(float p) {
+    if (!(p > 0.f)) p = 0.f;      // NaN-safe: also clamps negatives
+    if (p > 1.f) p = 1.f;
+    // LV_BAR_RANGE is 0..100; set_value takes the range value directly.
+    lv_bar_set_value(d_bar, (int32_t)(p * 100.f + 0.5f), LV_ANIM_OFF);
+}
+
 void dashboard_refresh_cb(lv_timer_t* t) {
     (void)t;
     if (g_dataCb) g_snap = g_dataCb();  // live pull (firmware); sim uses static g_snap
     const cc::UsageSnapshot s = g_snap;
 
-    // header: plan/login + age suffix, text colored by status
-    lv_label_set_text_fmt(d_hdr, "%s  %s",
-                          s.plan[0] ? s.plan : (s.accountPresent ? s.login : "-"),
-                          g_ageCb ? g_ageCb() : "");
-    static const uint32_t colMap[] = {0x22c55e, 0xfbbf24, 0xef4444,
-                                      0xef4444, 0xfbbf24, 0xef4444};
-    lv_obj_set_style_text_color(d_hdr,
-        lv_color_hex(colMap[(uint8_t)s.status % 6]), 0);
+    // Top 5 px strip: time-to-next-sync progress (0..1 from the provider),
+    // tinted by sync status — see buildDashboard for the widget setup.
+    static const uint32_t progCol[] = {0x22c55e, 0xfbbf24, 0xef4444,
+                                       0xef4444, 0xfbbf24, 0xef4444};
+    lv_obj_set_style_bg_color(d_bar, lv_color_hex(progCol[(uint8_t)s.status % 6]),
+                              LV_PART_INDICATOR);
+    renderProgress(g_progCb ? g_progCb() : 0.f);
 
     renderRow(0, s.fiveHour);
     renderRow(1, s.weekly);
@@ -357,8 +366,24 @@ void buildDashboard() {
     lv_obj_t* backHint = mk_lbl(pgInfo, LV_SYMBOL_LEFT " Usage", &lv_font_montserrat_14, kColHint);
     lv_obj_align(backHint, LV_ALIGN_BOTTOM_LEFT, 8, -8);
 
-    d_hdr = mk_lbl(pgDash, "...", &lv_font_montserrat_14, kColMuted);
-    lv_obj_align(d_hdr, LV_ALIGN_TOP_LEFT, 8, 4);
+    // 5 px sync-progress strip, the first thing on the dashboard page:
+    // pinned at the exact top, spanning the full 320 px width. The track is
+    // transparent (only the indicator paints) so the band over y=0..4 never
+    // touches the row layout below (rows start at kRowsY=20) and screen-bg
+    // assertions in sim_check.py at (2,2) stay valid while the bar is empty.
+    d_bar = lv_bar_create(pgDash);
+    lv_obj_set_size(d_bar, 320, kProgH);
+    lv_obj_align(d_bar, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_set_style_bg_opa(d_bar, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(d_bar, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(d_bar, lv_color_hex(kColOk), LV_PART_INDICATOR);
+    lv_obj_set_style_radius(d_bar, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(d_bar, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_pad_all(d_bar, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(d_bar, 0, LV_PART_INDICATOR);
+    lv_bar_set_range(d_bar, 0, 100);
+    lv_bar_set_value(d_bar, 0, LV_ANIM_OFF);
+    lv_obj_clear_flag(d_bar, LV_OBJ_FLAG_CLICKABLE);
 
     for (int i = 0; i < kRows; ++i) make_bar_row(pgDash, i);
 
@@ -377,7 +402,7 @@ void buildDashboard() {
 
 void setDashboardData(const cc::UsageSnapshot& snap) { g_snap = snap; }
 void setDashboardDataProvider(cc::UsageSnapshot (*cb)()) { g_dataCb = cb; }
-void setDashboardAgeText(const char* (*cb)()) { g_ageCb = cb; }
+void setDashboardProgressCb(float (*cb)()) { g_progCb = cb; }
 void setDashboardRefreshCallback(void (*cb)()) { g_refreshCb = cb; }
 
 void setDashboardNetInfoCb(NetInfo (*cb)()) { g_netCb = cb; }

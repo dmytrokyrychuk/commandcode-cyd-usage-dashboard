@@ -64,7 +64,7 @@
   <p class="sub">Every color literal (<code>lv_color_hex()</code>, label helpers, status
   <code>colMap</code>) in <code>src/ui/dashboard.cpp</code> + <code>src/ui/display.cpp</code>
   (LVGL 8.3 &rarr; LovyanGFX &rarr; ILI9341, RGB565). 16 colors,
-  scanned 2026-08-29.</p>
+  scanned 2026-08-30.</p>
 
   <h2>Dashboard mockup</h2>
   <p class="mocknote">The screen is a two-page horizontal scroll-snap pager: page 0 is
@@ -76,8 +76,10 @@
     <figcaption><b>Page 0: dashboard, as the sim renders it</b><span>exact hex from dashboard.cpp on a gamma-neutral display</span></figcaption>
     <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="Page 0: dashboard, as the sim renders it"
          style="background:#0b0e14;image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
-    <!-- d_hdr: TOP_LEFT 8,4, montserrat_14, OK-status green -->
-    <text x="8" y="19" font-size="12" fill="#22c55e">Claude Max - synced 12s ago</text>
+    <!-- d_bar: 320x5 sync-progress strip pinned TOP_LEFT 0,0 (the header
+         timer it replaced is gone); emerald indicator over a transparent
+         track, mockup shows 45% of the refresh cycle elapsed -->
+    <rect x="0" y="0" width="144" height="5" fill="#22c55e"/>
 
     <!-- row 0 at (12,20) 296x60 rx8 border 1 pad 4 -->
     <rect x="12" y="20" width="296" height="60" rx="8" fill="#151a23" stroke="#232b38" stroke-width="1"/>
@@ -136,8 +138,10 @@
     <figcaption><b>Approx. what the CYD panel shows (dashboard)</b><span>same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)</span></figcaption>
     <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="Approx. what the CYD panel shows (dashboard)"
          style="background:#100c19;image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
-    <!-- d_hdr: TOP_LEFT 8,4, montserrat_14, OK-status green -->
-    <text x="8" y="19" font-size="12" fill="#21c65a">Claude Max - synced 12s ago</text>
+    <!-- d_bar: 320x5 sync-progress strip pinned TOP_LEFT 0,0 (the header
+         timer it replaced is gone); emerald indicator over a transparent
+         track, mockup shows 45% of the refresh cycle elapsed -->
+    <rect x="0" y="0" width="144" height="5" fill="#21c65a"/>
 
     <!-- row 0 at (12,20) 296x60 rx8 border 1 pad 4 -->
     <rect x="12" y="20" width="296" height="60" rx="8" fill="#191829" stroke="#212d3a" stroke-width="1"/>
@@ -218,7 +222,7 @@
           <div><b>RGB888</b> rgb(11, 14, 20)</div>
           <div><b>RGB565 round-trip</b> #080C10 (8, 12, 16) &mdash; max channel drift 4</div>
           <div class="note">dashboard + boot screen canvas</div>
-          <div class="src">dashboard.cpp:40, display.cpp:140</div>
+          <div class="src">dashboard.cpp:41, display.cpp:140</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#111827;--txt:#e5e7eb">
@@ -242,7 +246,7 @@
           <div><b>RGB888</b> rgb(21, 26, 35)</div>
           <div><b>RGB565 round-trip</b> #101821 (16, 24, 33) &mdash; max channel drift 5</div>
           <div class="note">the 5-HOUR / WEEKLY / MONTHLY widget rows - intended dark navy</div>
-          <div class="src">dashboard.cpp:41, display.cpp:57</div>
+          <div class="src">dashboard.cpp:42, display.cpp:57</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#143226;--txt:#e5e7eb">
@@ -278,7 +282,7 @@
           <div><b>RGB888</b> rgb(35, 43, 56)</div>
           <div><b>RGB565 round-trip</b> #21283A (33, 40, 58) &mdash; max channel drift 3</div>
           <div class="note">row border, boot arc track</div>
-          <div class="src">dashboard.cpp:42, display.cpp:57</div>
+          <div class="src">dashboard.cpp:43, display.cpp:57</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#233043;--txt:#e5e7eb">
@@ -301,8 +305,8 @@
         <div class="meta">
           <div><b>RGB888</b> rgb(34, 197, 94)</div>
           <div><b>RGB565 round-trip</b> #21C65A (33, 198, 90) &mdash; max channel drift 4</div>
-          <div class="note">green status, balance text, heartbeat</div>
-          <div class="src">dashboard.cpp:47, dashboard.cpp:271, display.cpp:108, display.cpp:206</div>
+          <div class="note">green status, balance text, heartbeat, progress bar</div>
+          <div class="src">dashboard.cpp:47, dashboard.cpp:294, display.cpp:108, display.cpp:206</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#10b981;--txt:#0b0e14">
@@ -326,7 +330,7 @@
           <div><b>RGB888</b> rgb(107, 114, 128)</div>
           <div><b>RGB565 round-trip</b> #6B7184 (107, 113, 132) &mdash; max channel drift 4</div>
           <div class="note">reset countdowns, demo caption</div>
-          <div class="src">dashboard.cpp:45, display.cpp:176</div>
+          <div class="src">dashboard.cpp:46, display.cpp:176</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#ef4444;--txt:#e5e7eb">
@@ -337,8 +341,8 @@
         <div class="meta">
           <div><b>RGB888</b> rgb(239, 68, 68)</div>
           <div><b>RGB565 round-trip</b> #EF4542 (239, 69, 66) &mdash; max channel drift 2</div>
-          <div class="note">red status header + >=90% bar fill</div>
-          <div class="src">dashboard.cpp:51, dashboard.cpp:271, dashboard.cpp:272</div>
+          <div class="note">red progress bar / >=90% bar fill, clamped '100%+' label</div>
+          <div class="src">dashboard.cpp:51, dashboard.cpp:294, dashboard.cpp:295</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#8b96a5;--txt:#0b0e14">
@@ -350,7 +354,7 @@
           <div><b>RGB888</b> rgb(139, 150, 165)</div>
           <div><b>RGB565 round-trip</b> #8C96A5 (140, 150, 165) &mdash; max channel drift 1</div>
           <div class="note">'5-HOUR LIMIT' / 'WEEKLY LIMIT' / 'MONTHLY LIMIT'</div>
-          <div class="src">dashboard.cpp:43</div>
+          <div class="src">dashboard.cpp:44</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#fbbf24;--txt:#0b0e14">
@@ -361,8 +365,8 @@
         <div class="meta">
           <div><b>RGB888</b> rgb(251, 191, 36)</div>
           <div><b>RGB565 round-trip</b> #FFBE21 (255, 190, 33) &mdash; max channel drift 4</div>
-          <div class="note">amber status header + >=70% bar fill, boot status text</div>
-          <div class="src">dashboard.cpp:50, dashboard.cpp:271, dashboard.cpp:272, display.cpp:200</div>
+          <div class="note">amber progress bar / >=70% bar fill, boot status text</div>
+          <div class="src">dashboard.cpp:50, dashboard.cpp:294, dashboard.cpp:295, display.cpp:200</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#38bdf8;--txt:#0b0e14">
@@ -385,8 +389,8 @@
         <div class="meta">
           <div><b>RGB888</b> rgb(156, 163, 175)</div>
           <div><b>RGB565 round-trip</b> #9CA2AD (156, 162, 173) &mdash; max channel drift 2</div>
-          <div class="note">header line, clock</div>
-          <div class="src">dashboard.cpp:46, display.cpp:170</div>
+          <div class="note">boot-screen demo clock</div>
+          <div class="src">display.cpp:170</div>
         </div>
       </div>
       <div class="swatch" style="--bg:#e5e7eb;--txt:#0b0e14">
@@ -398,7 +402,7 @@
           <div><b>RGB888</b> rgb(229, 231, 235)</div>
           <div><b>RGB565 round-trip</b> #E6E7EF (230, 231, 239) &mdash; max channel drift 4</div>
           <div class="note">values, title, button label</div>
-          <div class="src">dashboard.cpp:44, display.cpp:146</div>
+          <div class="src">dashboard.cpp:45, display.cpp:146</div>
         </div>
       </div>
   </div>
