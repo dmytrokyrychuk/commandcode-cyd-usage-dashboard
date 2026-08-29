@@ -182,9 +182,12 @@ void build_screen(ScreenMode mode) {
     lv_obj_set_style_pad_all(bar, 0, 0);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
 
+    // Built-in Montserrat is intentionally limited to supported glyphs. Keep
+    // provisioning text ASCII so an absent em-dash glyph cannot look like a
+    // rendering artifact (or consume the placeholder box).
     const char *status = (mode == ScreenMode::Provisioning)
-                             ? "PROVISIONING — join WiFi 'CYD-Setup'"
-                             : "DEMO MODE — Phase 1 bring-up";
+                             ? "PROVISIONING - join WiFi 'CYD-Setup'"
+                             : "DEMO MODE - Phase 1 bring-up";
     lv_obj_t *status_lbl = lv_label_create(bar);
     lv_label_set_text(status_lbl, status);
     lv_obj_set_style_text_font(status_lbl, &lv_font_montserrat_14, 0);
@@ -223,8 +226,16 @@ void init() {
     disp_drv.ver_res = VER_RES;
     disp_drv.draw_buf = &draw_buf;
     disp_drv.full_refresh = 0;  // partial rendering with the two strips
+    // LVGL 8 enables this automatically for RGB565, but keep the intent
+    // explicit: masks are thresholded when this flag is zero, which makes
+    // arcs, rounded corners, and glyph edges visibly jagged.
+    disp_drv.antialiasing = 1;
     disp_drv.flush_cb = flush_cb;
     lv_disp_drv_register(&disp_drv);
+    Serial.printf("[ui] LVGL color_depth=%d swap16=%d antialias=%u buffer_px=%ld\\n",
+                  LV_COLOR_DEPTH, LV_COLOR_16_SWAP,
+                  static_cast<unsigned>(disp_drv.antialiasing),
+                  static_cast<long>(BUF_PX));
 
     lv_indev_drv_init(&indev_drv);
     indev_drv.type = LV_INDEV_TYPE_POINTER;
