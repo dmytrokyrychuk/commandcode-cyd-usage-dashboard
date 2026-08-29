@@ -40,9 +40,9 @@ python3 - "$SIM_DIR/lv_conf.h" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read()
 patches = [
-    # Arduino.h/millis() don't exist host-side; sim_main uses lv_tick_set_cb().
+    # Arduino.h/millis() don't exist host-side; sim_main drives lv_tick_inc().
     ('#define LV_TICK_CUSTOM 1',
-     '#define LV_TICK_CUSTOM 0  /* sim: lv_tick_set_cb(SDL_GetTicks) in sim_main.cpp */'),
+     '#define LV_TICK_CUSTOM 0  /* sim: lv_tick_inc() from SDL_GetTicks in sim_main.cpp */'),
     # 32 KB is the no-PSRAM ESP32 budget; the sim can be generous.
     ('#define LV_MEM_SIZE (32U * 1024U)          /*[bytes] - sized for no-PSRAM ESP32*/',
      '#define LV_MEM_SIZE (256U * 1024U)         /* sim-only; firmware keeps 32 KB */'),

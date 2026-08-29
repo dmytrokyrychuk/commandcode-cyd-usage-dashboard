@@ -257,7 +257,9 @@ void showDashboard() {
     ui::setDashboardData(cc::latest());
     ui::setDashboardAgeText([]() -> const char* {
         static char buf[40];
-        snprintf(buf, sizeof buf, "%s · %s", net::modeName(),
+        // '-' not '·': U+00B7 is outside LVGL's built-in Montserrat ASCII
+        // range and renders as a tofu box.
+        snprintf(buf, sizeof buf, "%s - %s", net::modeName(),
                  cc::lastSyncText().c_str());
         return buf;
     });
