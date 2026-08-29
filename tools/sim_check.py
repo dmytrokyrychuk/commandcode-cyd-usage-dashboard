@@ -9,7 +9,7 @@ pad), segments 10x16 at x = 17 + 12k, bar top = row y + 23.
 The dashboard has no entry animation, so samples are deterministic per
 scenario; tol absorbs RGB565 quantization (<=8 per channel) and font AA.
 
-Usage: sim_check.py shot.bmp [--degraded]
+Usage: sim_check.py shot.bmp [--degraded] [--info]
 """
 import struct
 import sys
@@ -97,6 +97,7 @@ def row_segments(w, img, i):
 def main():
     path = sys.argv[1]
     degraded = "--degraded" in sys.argv
+    info = "--info" in sys.argv
     w, h, img = read_bmp24(path)
     assert (w, h) == (320, 240), f"size {w}x{h}"
 
@@ -107,32 +108,42 @@ def main():
     got = px(w, img, 2, 2)
     assert near(got, SCREEN), f"screen bg wrong: {got}"
 
-    # bars: every segment must classify as fill or dim (a '?' or 'card' in
-    # the band means the geometry drifted from dashboard.cpp's constants).
-    for i in range(ROWS):
-        segs = row_segments(w, img, i)
-        bad = [k for k, s in enumerate(segs) if s not in ("fill", "dim")]
-        assert not bad, (f"row {i}: segments {bad} neither filled nor dim: "
-                         + "".join({"fill": "F", "dim": "d", "card": "c",
-                                    "?": "x"}[s] for s in segs))
-        lit = sum(1 for s in segs if s == "fill")
-        if degraded:
-            # all three windows absent (n/a) -> nothing lit, LVGL draws no
-            # round-cap stub unlike the old arcs: exactly 0.
-            assert lit == 0, f"degraded row {i} must be all-dim (fill={lit})"
-        else:
-            # sim/sim_main.cpp: 5h 21.5/50=43% -> 10, wk 120/200=60% -> 14,
-            # monthly 36/75.99=47.4% -> 11 (half-up of pct*24/100)
-            want = (10, 14, 11)[i]
-            assert lit == want, f"row {i} fill count {lit}, expected {want}"
-        print(f"row {i}: {lit}/{SEGS} segments")
+    if not info:
+        # bars: every segment must classify as fill or dim (a '?' or 'card' in
+        # the band means the geometry drifted from dashboard.cpp's constants).
+        for i in range(ROWS):
+            segs = row_segments(w, img, i)
+            bad = [k for k, s in enumerate(segs) if s not in ("fill", "dim")]
+            assert not bad, (f"row {i}: segments {bad} neither filled nor dim: "
+                             + "".join({"fill": "F", "dim": "d", "card": "c",
+                                        "?": "x"}[s] for s in segs))
+            lit = sum(1 for s in segs if s == "fill")
+            if degraded:
+                # all three windows absent (n/a) -> nothing lit, LVGL draws no
+                # round-cap stub unlike the old arcs: exactly 0.
+                assert lit == 0, f"degraded row {i} must be all-dim (fill={lit})"
+            else:
+                # sim/sim_main.cpp: 5h 21.5/50=43% -> 10, wk 120/200=60% -> 14,
+                # monthly 36/75.99=47.4% -> 11 (half-up of pct*24/100)
+                want = (10, 14, 11)[i]
+                assert lit == want, f"row {i} fill count {lit}, expected {want}"
+            print(f"row {i}: {lit}/{SEGS} segments")
 
-    # the balance label is created green and the firmware keeps that color
-    # even for "n/a" — known cosmetic quirk, so green is only a liveness
-    # check, not a value signal.
-    green = count_near(w, img, 8, 150, 205, 238, GREEN, 70)
-    assert green > 20, f"balance text missing (green={green})"
-    print(f"OK {w}x{h} green={green}")
+        # the balance label is created green and the firmware keeps that color
+        # even for "n/a" — known cosmetic quirk, so green is only a liveness
+        # check, not a value signal.
+        green = count_near(w, img, 8, 150, 205, 238, GREEN, 70)
+        assert green > 20, f"balance text missing (green={green})"
+        print(f"OK {w}x{h} green={green}")
+
+    # Sync pill (bg 0x233043, 90x30 at BOTTOM_RIGHT -8,-4 -> box 222..312 x
+    # 206..236). It moved to the info page; tol 4 keeps the near-neighbor
+    # card-border gray 0x232b38 (dG=5,dB=11) from false-positiving.
+    pill = count_near(w, img, 222, 312, 208, 234, (0x23, 0x30, 0x43), 4)
+    if info:
+        assert pill > 300, f"sync pill missing from info page (navy={pill})"
+    else:
+        assert pill < 20, f"sync pill still on dashboard (navy={pill})"
     return 0
 
 
