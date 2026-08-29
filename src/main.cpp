@@ -19,6 +19,7 @@ namespace {
 uint8_t g_backlight = 200;   // restored level for after idle blanking
 bool g_blank = false;
 bool g_wasAP = false;
+bool g_uprightMarked = false;
 
 void updateScreenAndIdle() {
     // Provisioning screen whenever the AP is up, dashboard otherwise.
@@ -52,7 +53,8 @@ void setup() {
     Serial.println();
     Serial.println("=== CommandCode CYD dashboard ===");
 
-    const bool provisioned = config::load(config::current());
+    const bool provisioned = config::bootIntoSafeMode() ? false
+                                                        : config::load(config::current());
     Serial.printf("[cfg] %s token=%s\n", provisioned ? "provisioned" : "UNPROVISIONED",
                   config::tokenFingerprint().c_str());
     g_backlight = config::current().backlight;
@@ -75,5 +77,10 @@ void loop() {
     web::poll();
     updateScreenAndIdle();
     ui::tick();
+    // 60 s upright => the boot was clean; reset the crash counter.
+    if (!g_uprightMarked && millis() > 60000) {
+        g_uprightMarked = true;
+        config::noteCleanBoot();
+    }
     delay(2);
 }

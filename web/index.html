@@ -69,6 +69,9 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
 <label for="wp">Config-UI password (new one)</label>
 <input id="wp" type="password" autocomplete="new-password">
 <button class="sec" id="btnAuth">Set admin credentials</button>
+<label for="fw">OTA firmware (.bin from pio run)</label>
+<input id="fw" type="file" accept=".bin">
+<button class="sec" id="btnOta">Upload &amp; flash firmware</button>
 <button class="sec" id="btnReboot">Reboot</button>
 <div class="msg" id="mDev"></div>
 </section>
@@ -91,10 +94,13 @@ async function refresh(){
     $('ref').value=j.refresh||60;
   }catch(e){}
 }
-async function scan(){
+async function scan(retries=4){
   set('mWifi','scanning networks…','');
   try{
-    const j=await(await fetch('/api/scan')).json();
+    const r=await fetch('/api/scan');
+    if(r.status===202){if(retries>0)return void setTimeout(()=>scan(retries-1),2500);
+      return set('mWifi','scan still running — reload in a few seconds','warn')}
+    const j=await r.json();
     const sel=$('ssid');sel.innerHTML='<option value="">— type a name —</option>';
     (j.networks||[]).forEach(n=>{const o=document.createElement('option');
       o.value=n.ssid;o.textContent=`${n.ssid} (${n.rssi})${n.secure?'':' 🔓'}`;
@@ -129,6 +135,19 @@ $('btnAuth').onclick=async()=>{
     set('mDev','set — future changes need Basic Auth (enter these creds when prompted)','warn');
     $('wu').value='';$('wp').value=''}};
 $('btnReboot').onclick=()=>{if(confirm('Reboot the device?'))post('/api/reboot',{},'mDev')};
+$('btnOta').onclick=async()=>{
+  const f=$('fw').files[0];
+  if(!f)return set('mDev','pick a firmware .bin first','err');
+  if(!confirm(`Flash ${f.name} (${(f.size/1024/1024).toFixed(2)} MB) and reboot?`))return;
+  set('mDev','uploading… keep this page open','warn');
+  try{
+    const fd=new FormData();fd.append('firmware',f,f.name);
+    const r=await fetch('/api/ota',{method:'POST',body:fd});
+    const j=await r.json().catch(()=>({}));
+    set('mDev',r.ok?(j.message||'flashed — device rebooting')
+                    :(j.error||('HTTP '+r.status)),r.ok?'ok':'err');
+  }catch(e){set('mDev','upload failed: '+e,'err')}
+};
 $('ssid').onchange=()=>$('ssidText').value='';
 scan();refresh();setInterval(refresh,5000);
 </script>

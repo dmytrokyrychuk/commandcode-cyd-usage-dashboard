@@ -31,6 +31,15 @@ bool save(const DeviceConfig& in);
 DeviceConfig& current();
 
 bool isProvisioned();          // ssid non-empty
+
+/**
+ * Crash guard: call once at boot BEFORE loading config. Increments a NVS
+ * counter that noteCleanBoot() clears after 60 s upright. Three consecutive
+ * early exits => safe mode (force provisioning AP so bad config is fixable).
+ */
+bool bootIntoSafeMode();
+void noteCleanBoot();
+bool safeMode();               // true after bootIntoSafeMode detected crash loop
 bool hasApiToken();            // token non-empty
 bool webAuthEnabled();         // user+pass set
 

@@ -78,6 +78,35 @@ String tokenFingerprint() {
     return t.substring(0, 5) + "…" + t.substring(t.length() - 4);
 }
 
+int g_crashBoots = 0;
+bool g_safeMode = false;
+
+bool bootIntoSafeMode() {
+    Preferences p;
+    if (p.begin(kNs, false)) {
+        g_crashBoots = (int)p.getUInt("bootn", 0) + 1;  // cleared after 60 s
+        p.putUInt("bootn", g_crashBoots);
+        p.end();
+    }
+    g_safeMode = g_crashBoots >= 3;
+    if (g_safeMode) {
+        Serial.printf("[cfg] %d crash-boots -> SAFE MODE (forcing AP)\n", g_crashBoots);
+    }
+    return g_safeMode;
+}
+
+void noteCleanBoot() {
+    Preferences p;
+    if (p.begin(kNs, false)) {
+        p.putUInt("bootn", 0);
+        p.end();
+    }
+    g_crashBoots = 0;
+    g_safeMode = false;
+}
+
+bool safeMode() { return g_safeMode; }
+
 String validateToken(const String& token) {
     if (token.isEmpty())          return "token is empty";
     if (token.length() > 128)     return "token too long";

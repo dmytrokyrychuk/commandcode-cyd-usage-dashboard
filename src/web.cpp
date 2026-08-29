@@ -12,6 +12,7 @@
 #include <ArduinoJson.h>
 #include <DNSServer.h>
 #include <ESPAsyncWebServer.h>
+#include <Update.h>
 #include <WiFi.h>
 
 #include "index_html.h"
@@ -113,14 +114,45 @@ void sendState(AsyncWebServerRequest* r) {
     r->send(200, "application/json", out);
 }
 
+int g_scanState = 0;  // 0 idle, >0 scan id in flight
+
 void handleScan(AsyncWebServerRequest* r) {
     if (gate(r)) return;
-    // Synchronous scan stalls the loop ~2 s; acceptable on a setup page.
-    (void)WiFi.scanNetworks(false, true);
+    if (g_scanState == 0) {
+        g_scanState = WiFi.scanNetworks(/*async=*/true, /*show_hidden=*/true);
+        if (g_scanState <= 0) {  // started failed (0 = no networks)
+            const int n = g_scanState == 0 ? 0 : g_scanState;
+            g_scanState = 0;
+            JsonDocument d;
+            d["busy"] = false;
+            JsonArray nets = d["networks"].to<JsonArray>();
+            for (int i = 0; i < n && i < 12; ++i) {
+                JsonObject e = nets.add<JsonObject>();
+                e["ssid"] = WiFi.SSID(i);
+                e["rssi"] = WiFi.RSSI(i);
+                e["secure"] = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+            }
+            WiFi.scanDelete();
+            String out;
+            serializeJson(d, out);
+            r->send(200, "application/json", out);
+        } else {
+            jsonErr(r, 202, "scanning — retry in 2 s");  // UI retries
+        }
+        return;
+    }
+    // Scan in flight: is it done?
+    const int16_t res = WiFi.scanComplete();
+    if (res == -2) {  // not running, no result cached
+        g_scanState = 0;
+        return jsonErr(r, 500, "scan state lost");
+    }
+    if (res < 0) return jsonErr(r, 202, "scanning — retry in 2 s");
+    g_scanState = 0;
     JsonDocument d;
+    d["busy"] = false;
     JsonArray nets = d["networks"].to<JsonArray>();
-    const int n = WiFi.scanComplete();
-    for (int i = 0; i < n && i < 12; ++i) {
+    for (int i = 0; i < res && i < 12; ++i) {
         JsonObject e = nets.add<JsonObject>();
         e["ssid"] = WiFi.SSID(i);
         e["rssi"] = WiFi.RSSI(i);
@@ -143,6 +175,7 @@ void handleWifiPost(AsyncWebServerRequest* r, JsonVariant body) {
     cfg.ssid = ssid;
     cfg.pass = pass;
     if (!config::save(cfg)) return jsonErr(r, 500, "NVS write failed");
+    config::noteCleanBoot();  // fresh creds: leave safe mode if we were in it
     jsonOk(r, "WiFi saved — reconnecting");
     net::restart();
 }
@@ -198,6 +231,47 @@ void handleReboot(AsyncWebServerRequest* r) {
     g_rebootAtMs = millis() + 800;  // let the response flush first
 }
 
+// --- OTA: streamed firmware upload to the spare OTA slot ---------------------
+// Multipart body arrives through the v3 upload callback; Update writes each
+// chunk, so RAM never sees the whole image.
+//   curl -u user:pass -F firmware=@.pio/build/cyd/firmware.bin http://<ip>/api/ota
+// The request handler (otaDone) fires after the final chunk — the response
+// is sent there, using g_otaOk set while streaming.
+bool g_otaOk = false;
+
+void otaUpload(AsyncWebServerRequest* r, const String& filename, size_t index,
+               uint8_t* data, size_t len, bool final) {
+    if (index == 0) {
+        g_otaOk = false;
+        if (gate(r)) return;  // 401 sent; no chunks will be accepted
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+            Serial.printf("[ota] begin: %s\n", Update.errorString());
+            return;
+        }
+        Serial.printf("[ota] receiving '%s'\n", filename.c_str());
+    }
+    if (!Update.isRunning()) return;
+    if (Update.write(data, len) != len) {
+        Serial.println("[ota] write failed");
+        Update.abort();
+        return;
+    }
+    if (final) {
+        g_otaOk = Update.end(true);  // validates image + sets boot slot
+        Serial.printf("[ota] %s\n", g_otaOk ? "image ok — reboot pending"
+                                            : Update.errorString());
+    }
+}
+
+void otaDone(AsyncWebServerRequest* r) {
+    if (g_otaOk) {
+        jsonOk(r, "firmware installed; rebooting");
+        g_rebootAtMs = millis() + 500;
+    } else {
+        jsonErr(r, 500, "firmware image rejected (see serial log)");
+    }
+}
+
 /** Wrap a member-style JSON handler for AsyncCallbackJsonWebHandler. */
 
 }  // namespace
@@ -209,6 +283,8 @@ void begin() {
     g_server->on("/api/state", HTTP_GET, [](AsyncWebServerRequest* r) { sendState(r); });
     g_server->on("/api/scan", HTTP_GET, handleScan);
     g_server->on("/api/reboot", HTTP_POST, handleReboot);
+    g_server->on(
+        "/api/ota", HTTP_POST, otaDone, otaUpload);
 
     // A static per-handler document would race; bodies are tiny (<1 KB).
     auto* wh = new AsyncCallbackJsonWebHandler(

@@ -69,7 +69,8 @@ void begin() {
     WiFi.persistent(false);
     WiFi.setSleep(false);  // keep web + polling latency low
     g_joinAttempts = 0;
-    if (!config::isProvisioned()) {
+    if (!config::isProvisioned() || config::safeMode()) {
+        if (config::safeMode()) Serial.println("[net] safe mode: AP only");
         startAP();
     } else {
         startJoin();
