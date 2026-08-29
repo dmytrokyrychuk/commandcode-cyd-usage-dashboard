@@ -13,3 +13,7 @@ sim/vendor/
 sim/build/
 sim/lv_conf.h
 sim/data/
+
+# Hermes agent working papers (plans, session notes). The distilled refs in
+# .hermes/*.md / *.ts are intentionally tracked; timestamped plans are not.
+.hermes/plans/
