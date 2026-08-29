@@ -162,13 +162,13 @@ void bar_draw_cb(lv_event_t* e) {
     }
 }
 
-void make_bar_row(lv_obj_t* parent, int idx) {
-    BarRow& row = d_rows[idx];
-    row = BarRow{};
-
+// The 296x60 card chrome shared by usage rows and info-page cards (one
+// helper, zero extra pool cost — styles still land per-object, but the
+// constants stay single-sourced).
+lv_obj_t* mk_card(lv_obj_t* parent, int y) {
     lv_obj_t* r = lv_obj_create(parent);
     lv_obj_set_size(r, kRowW, kRowH);
-    lv_obj_set_pos(r, (320 - kRowW) / 2, kRowsY + idx * (kRowH + kRowGap));
+    lv_obj_set_pos(r, (320 - kRowW) / 2, y);
     lv_obj_set_style_bg_color(r, lv_color_hex(kColCard), 0);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(r, lv_color_hex(kColBorder), 0);
@@ -176,6 +176,14 @@ void make_bar_row(lv_obj_t* parent, int idx) {
     lv_obj_set_style_radius(r, 8, 0);
     lv_obj_set_style_pad_all(r, 4, 0);
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    return r;
+}
+
+void make_bar_row(lv_obj_t* parent, int idx) {
+    BarRow& row = d_rows[idx];
+    row = BarRow{};
+
+    lv_obj_t* r = mk_card(parent, kRowsY + idx * (kRowH + kRowGap));
 
     // Line 1: "5-HOUR LIMIT" ......... "43%"
     lv_obj_t* title = mk_lbl(r, kRowTitle[idx], &lv_font_montserrat_14, kColTitle);
@@ -204,20 +212,11 @@ void make_bar_row(lv_obj_t* parent, int idx) {
     lv_obj_align(row.reset, LV_ALIGN_TOP_LEFT, 0, kBarY + kSegH - kRowIn);
 }
 
-// Card for the info page: same 296x60 chrome as the usage rows. Returns
+// Card for the info page: shared usage-row chrome via mk_card. Returns
 // the value label (line 2); caption label out-param may be null.
 lv_obj_t* make_info_card(lv_obj_t* parent, const char* title, int y,
                          lv_obj_t** captionOut) {
-    lv_obj_t* r = lv_obj_create(parent);
-    lv_obj_set_size(r, kRowW, kRowH);
-    lv_obj_set_pos(r, (320 - kRowW) / 2, y);
-    lv_obj_set_style_bg_color(r, lv_color_hex(kColCard), 0);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(r, lv_color_hex(kColBorder), 0);
-    lv_obj_set_style_border_width(r, 1, 0);
-    lv_obj_set_style_radius(r, 8, 0);
-    lv_obj_set_style_pad_all(r, 4, 0);
-    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* r = mk_card(parent, y);
 
     lv_obj_t* t = mk_lbl(r, title, &lv_font_montserrat_14, kColTitle);
     lv_obj_set_style_text_letter_space(t, 1, 0);
@@ -367,7 +366,8 @@ void setDashboardRefreshCallback(void (*cb)()) { g_refreshCb = cb; }
 void setDashboardNetInfoCb(NetInfo (*cb)()) { g_netCb = cb; }
 
 void scrollDashboardToPage(int page) {
-    if (g_dashScreen) lv_obj_scroll_to_x(g_dashScreen, page ? 320 : 0, LV_ANIM_OFF);
+    if (g_dashScreen)
+        lv_obj_scroll_to_x(g_dashScreen, page > 0 ? 320 : 0, LV_ANIM_OFF);
 }
 
 }  // namespace ui
