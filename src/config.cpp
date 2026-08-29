@@ -36,7 +36,7 @@ String getString(Preferences& p, const char* key, const char* def = "") {
 
 bool load(DeviceConfig& out) {
     ensureLock();
-    xSemaphoreTake(g_lock, portMAX_DELAY);
+    xSemaphoreTakeRecursive(g_lock, portMAX_DELAY);
     bool ok;
     {
         Preferences p;
@@ -65,7 +65,7 @@ bool load(DeviceConfig& out) {
 
 bool save(const DeviceConfig& in) {
     ensureLock();
-    xSemaphoreTake(g_lock, portMAX_DELAY);
+    xSemaphoreTakeRecursive(g_lock, portMAX_DELAY);
     bool ok;
     {
         Preferences p;
@@ -97,7 +97,7 @@ DeviceConfig& current() { return g_cfg; }
 
 bool update(const std::function<void(DeviceConfig&)>& mutate) {
     ensureLock();
-    xSemaphoreTake(g_lock, portMAX_DELAY);
+    xSemaphoreTakeRecursive(g_lock, portMAX_DELAY);
     DeviceConfig cand = g_cfg;              // private copy under lock
     mutate(cand);
     bool ok = save(cand);                   // save() re-enters (recursive)
@@ -107,13 +107,13 @@ bool update(const std::function<void(DeviceConfig&)>& mutate) {
 
 DeviceConfig snapshot() {
     ensureLock();
-    xSemaphoreTake(g_lock, portMAX_DELAY);
+    xSemaphoreTakeRecursive(g_lock, portMAX_DELAY);
     DeviceConfig copy = g_cfg;
     xSemaphoreGiveRecursive(g_lock);
     return copy;
 }
 
-void lockConfig()   { ensureLock(); xSemaphoreTake(g_lock, portMAX_DELAY); }
+void lockConfig()   { ensureLock(); xSemaphoreTakeRecursive(g_lock, portMAX_DELAY); }
 void unlockConfig() { if (g_lock) xSemaphoreGiveRecursive(g_lock); }
 
 bool isProvisioned() {
@@ -150,7 +150,7 @@ bool g_safeMode = false;
 
 bool bootIntoSafeMode() {
     ensureLock();
-    xSemaphoreTake(g_lock, portMAX_DELAY);
+    xSemaphoreTakeRecursive(g_lock, portMAX_DELAY);
     {
         Preferences p;
         if (p.begin(kNs, false)) {
@@ -169,7 +169,7 @@ bool bootIntoSafeMode() {
 
 void noteCleanBoot() {
     ensureLock();
-    xSemaphoreTake(g_lock, portMAX_DELAY);
+    xSemaphoreTakeRecursive(g_lock, portMAX_DELAY);
     {
         Preferences p;
         if (p.begin(kNs, false)) {
