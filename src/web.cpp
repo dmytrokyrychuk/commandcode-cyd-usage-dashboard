@@ -200,10 +200,13 @@ void handleTokenPost(AsyncWebServerRequest* r, JsonVariant body) {
 
 void handleDisplayPost(AsyncWebServerRequest* r, JsonVariant body) {
     if (gate(r)) return;
-    if (!body["idle"].is<uint32_t>()) return jsonErr(r, 400, "idle (minutes, 0=always on) required");
+    if (!body["idle"].is<uint32_t>())
+        return jsonErr(r, 400, "idle must be an integer (minutes, 0 = always on)");
     uint32_t idle = body["idle"];
     if (idle > 255) return jsonErr(r, 400, "idle too long (max 255 min; 0 = always on)");
     auto cfg = config::current();
+    // Skip the NVS write when unchanged — every save() commits all keys.
+    if (idle == cfg.idleBlankMin) return jsonOk(r, "unchanged");
     cfg.idleBlankMin = static_cast<uint8_t>(idle);
     if (!config::save(cfg)) return jsonErr(r, 500, "NVS write failed");
     jsonOk(r, idle ? "screen will blank after timeout" : "screen always on");
