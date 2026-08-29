@@ -19,9 +19,10 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
 - **Shared screen module.** `src/ui/dashboard.cpp` was extracted verbatim from
   `src/ui/display.cpp` (commit 53aeecb). Firmware and sim compile the same
   file; only the data wiring differs — the firmware supplies `cc::latest()`,
-  `net::modeName()` and `cc::requestRefresh` through the three setters in
-  `dashboard.h`; the sim supplies fixture snapshots. Arduino headers are
-  banned from `dashboard.{h,cpp}` — that's what makes it host-compilable.
+  `net::modeName()` and `cc::requestRefresh` through the setters in
+  `dashboard.h` (data, age text, net info, refresh callback); the sim supplies
+  fixture snapshots. Arduino headers are banned from `dashboard.{h,cpp}` —
+  that's what makes it host-compilable.
 - **Real parser path.** The sim parses fixtures with `cc_parse.cpp` +
   ArduinoJson v7, i.e. the exact firmware data path. A renamed schema field
   that the fixtures still contain will render wrong in the sim *and* in the
@@ -34,6 +35,12 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
   y=20/82/144, 10×16 segments on a 12px pitch from x=17), so a layout drift
   fails loudly instead of silently sampling the gap. The dashboard has no
   entry animation, so renders are deterministic per scenario.
+- **Pager-aware pill assertions.** The screen is now a two-page horizontal
+  scroll-snap pager (dashboard at x=0, network info at x=320; `ccyd_sim
+  --page info` scrolls to page 1 before shooting). `sim_check.py` counts the
+  Sync pill's navy `0x233043` in the bottom-right box and asserts it is
+  *absent* on page 0 and *present* (with `--info`) on page 1 — so the
+  button's move onto the info page is pinned, not just its look.
 
 ## Dependency version policy (do not drift)
 
@@ -88,6 +95,7 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
 ## Flags
 
     --scenario degraded   partial-data scenario (all windows n/a)
+    --page dash|info      start on dashboard (x=0) or info page (x=320)
     --frames N            exit after N composited frames (headless proof)
     --screenshot out.bmp  write the last framebuffer as BMP
     --data DIR            fixture dir (default: "data", auto-probes sim/data and
@@ -100,3 +108,5 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
     ./sim/build/ccyd_sim --frames 60 --screenshot /tmp/d.bmp
     python3 tools/sim_check.py /tmp/d.bmp                  # exit 0 = rendered
     python3 tools/sim_check.py /tmp/d_na.bmp --degraded
+    ./sim/build/ccyd_sim --page info --frames 60 --screenshot /tmp/i.bmp
+    python3 tools/sim_check.py /tmp/i.bmp --info           # Sync pill on page 1

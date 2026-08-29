@@ -26,7 +26,7 @@ ROLES = {
     "151a23": ("Card background", "the 5-HOUR / WEEKLY / MONTHLY widget rows - intended dark navy"),
     "111827": ("Status bar background", "boot screen bottom bar"),
     "232b38": ("Border / track", "row border, boot arc track"),
-    "233043": ("Button background", "Sync button"),
+    "233043": ("Button background", "Sync button (info page)"),
     "1f2937": ("Track / heartbeat-off", "boot arc track, dim heart dot"),
     "e5e7eb": ("Primary text", "values, title, button label"),
     "9ca3af": ("Muted text", "header line, clock"),
@@ -82,7 +82,7 @@ def build_mockup(title, caption, approx):
     c = lambda h: panelify(h) if approx else h
     screen, card, border = c("0b0e14"), c("151a23"), c("232b38")
     text, muted, title_g, hint = c("e5e7eb"), c("9ca3af"), c("8b96a5"), c("6b7280")
-    green, btnbg = c("22c55e"), c("233043")
+    green = c("22c55e")
     fill, dim, warm, hot = c("10b981"), c("143226"), c("fbbf24"), c("ef4444")
 
     def row_svg(i, label, pct_txt, fill_n, reset_txt, colr):
@@ -111,9 +111,44 @@ def build_mockup(title, caption, approx):
 {row_svg(2, "MONTHLY LIMIT", "84%", 20, "Resets on Sep 1", warm)}
     <!-- d_bal: BOTTOM_LEFT 8,-4, montserrat_28 green -->
     <text x="8" y="229" font-size="24" font-weight="600" fill="#{green}">$18.42 left</text>
-    <!-- Sync btn: BOTTOM_RIGHT -8,-4, 90x30, bg 0x233043 -->
+    <!-- fwdHint: BOTTOM_RIGHT -8,-8, montserrat_14 hint gray. The Sync pill
+         moved to the info page (page 2 of the pager) - see build_info_mockup. -->
+    <text x="312" y="229" text-anchor="end" font-size="12" fill="#{hint}">Info &#8594;</text>
+    </svg>
+  </figure>"""
+
+
+def build_info_mockup(title, caption, approx):
+    """Recreation of the info page (page 2 of buildDashboard()'s horizontal
+    scroll-snap pager), geometry copied from src/ui/dashboard.cpp."""
+    c = lambda h: panelify(h) if approx else h
+    screen, card, border = c("0b0e14"), c("151a23"), c("232b38")
+    text, title_g, hint = c("e5e7eb"), c("8b96a5"), c("6b7280")
+    btnbg = c("233043")
+
+    def card_svg(y, label, val, cap):
+        cap_svg = (f'\n    <text x="17" y="{y + 54}" font-size="11" '
+                   f'fill="#{hint}">{cap}</text>' if cap else "")
+        return f"""
+    <!-- make_info_card at (12,{y}) 296x60 rx8 border 1 pad 4 -->
+    <rect x="12" y="{y}" width="296" height="60" rx="8" fill="#{card}" stroke="#{border}" stroke-width="1"/>
+    <text x="17" y="{y + 16}" font-size="11" letter-spacing="1" fill="#{title_g}">{label}</text>
+    <text x="17" y="{y + 38}" font-size="13" fill="#{text}">{val}</text>{cap_svg}"""
+
+    return f"""
+  <figure class="mock">
+    <figcaption><b>{title}</b><span>{caption}</span></figcaption>
+    <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="{title}"
+         style="background:#{screen};image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
+    <!-- ih: TOP_LEFT 8,4, montserrat_14, letter-spacing 1 -->
+    <text x="8" y="19" font-size="12" letter-spacing="1" fill="#{title_g}">NETWORK</text>
+{card_svg(20, "WIFI SSID", "MyHome-5G", "")}
+{card_svg(82, "IP ADDRESS", "192.168.4.1", "AP - provisioning")}
+    <!-- i_btn: BOTTOM_RIGHT -8,-4, 90x30, bg 0x233043, rx 15 -->
     <rect x="222" y="206" width="90" height="30" rx="15" fill="#{btnbg}"/>
     <text x="267" y="224" text-anchor="middle" font-size="12" fill="#{text}">&#8635; Sync</text>
+    <!-- backHint: BOTTOM_LEFT 8,-8, montserrat_14 hint gray -->
+    <text x="8" y="229" font-size="12" fill="#{hint}">&#8592; Usage</text>
     </svg>
   </figure>"""
 
@@ -240,11 +275,18 @@ def main():
   scanned {today}.</p>
 
   <h2>Dashboard mockup</h2>
+  <p class="mocknote">The screen is a two-page horizontal scroll-snap pager: page 0 is
+  the usage dashboard below left, page 1 (swipe right, or tap the <b>Info &rarr;</b>
+  hint) is the network page below right &mdash; the Sync pill lives there now.</p>
   <div class="mocks">
-{build_mockup("As the sim renders it",
+{build_mockup("Page 0: dashboard, as the sim renders it",
               "exact hex from dashboard.cpp on a gamma-neutral display", approx=False)}
-{build_mockup("Approx. what the CYD panel shows",
+{build_info_mockup("Page 1: network info, as the sim renders it",
+                   "NETWORK header, SSID/IP cards, Sync pill", approx=False)}
+{build_mockup("Approx. what the CYD panel shows (dashboard)",
               "same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)", approx=True)}
+{build_info_mockup("Approx. what the CYD panel shows (info page)",
+                   "same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)", approx=True)}
   </div>
   <p class="mocknote">Recreation of <code>ui::buildDashboard()</code> at native 320&times;240
   (2&times; zoom): geometry and colors copied from <code>src/ui/dashboard.cpp</code> &mdash;
