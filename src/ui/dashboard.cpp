@@ -71,6 +71,9 @@ constexpr int kBarW   = kSegs * kSegW + (kSegs - 1) * kSegGap;  // 286
 
 lv_obj_t *d_hdr = nullptr;
 lv_obj_t *d_bal = nullptr;
+lv_obj_t *i_ssid = nullptr;
+lv_obj_t *i_ip = nullptr;
+lv_obj_t *i_mode = nullptr;
 lv_timer_t *d_refresh_timer = nullptr;
 
 struct BarRow {
@@ -119,6 +122,20 @@ lv_obj_t* mk_lbl(lv_obj_t* parent, const char* txt, const lv_font_t* font, uint3
     lv_obj_set_style_text_font(l, font, 0);
     lv_obj_set_style_text_color(l, lv_color_hex(col), 0);
     return l;
+}
+
+// One 320x240 page of the scroller. Children use page-relative coords,
+// identical to the pre-swipe layout (page 0 sits at x=0).
+lv_obj_t* mk_page(lv_obj_t* scr, int idx) {
+    lv_obj_t* p = lv_obj_create(scr);
+    lv_obj_set_size(p, 320, 240);
+    lv_obj_set_pos(p, idx * 320, 0);
+    lv_obj_set_style_bg_opa(p, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(p, 0, 0);
+    lv_obj_set_style_radius(p, 0, 0);
+    lv_obj_set_style_pad_all(p, 0, 0);
+    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+    return p;
 }
 
 // Paints this bar's 24 segments. user_data points at the row's BarRow:
@@ -250,21 +267,33 @@ void buildDashboard() {
     if (d_refresh_timer) { lv_timer_del(d_refresh_timer); d_refresh_timer = nullptr; }
     if (g_dashScreen) { lv_obj_del(g_dashScreen); }
     g_dashScreen = nullptr;
+    i_ssid = i_ip = i_mode = nullptr;
 
     g_dashScreen = lv_obj_create(NULL);
     lv_obj_set_style_bg_color(g_dashScreen, lv_color_hex(kColScreen), 0);
-    lv_obj_clear_flag(g_dashScreen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(g_dashScreen, 0, 0);
+    lv_obj_set_style_radius(g_dashScreen, 0, 0);
+    // Horizontal pager: flick snaps between the dashboard (x=0) and the
+    // info page (x=320). Snap-center on two screen-wide children resolves
+    // to exactly scroll_x 0 / 320. Scrollbar off — the chevrons hint it.
+    lv_obj_set_scroll_dir(g_dashScreen, LV_DIR_HOR);
+    lv_obj_set_scroll_snap_x(g_dashScreen, LV_SCROLL_SNAP_CENTER);
+    lv_obj_set_scrollbar_mode(g_dashScreen, LV_SCROLLBAR_MODE_OFF);
 
-    d_hdr = mk_lbl(g_dashScreen, "...", &lv_font_montserrat_14, kColMuted);
+    lv_obj_t* pgDash = mk_page(g_dashScreen, 0);
+    lv_obj_t* pgInfo = mk_page(g_dashScreen, 1);
+    (void)pgInfo;  // populated in Task 4
+
+    d_hdr = mk_lbl(pgDash, "...", &lv_font_montserrat_14, kColMuted);
     lv_obj_align(d_hdr, LV_ALIGN_TOP_LEFT, 8, 4);
 
-    for (int i = 0; i < kRows; ++i) make_bar_row(g_dashScreen, i);
+    for (int i = 0; i < kRows; ++i) make_bar_row(pgDash, i);
 
     // Bottom strip: balance + sync (rows end at y=204)
-    d_bal = mk_lbl(g_dashScreen, "n/a", &lv_font_montserrat_28, kColOk);
+    d_bal = mk_lbl(pgDash, "n/a", &lv_font_montserrat_28, kColOk);
     lv_obj_align(d_bal, LV_ALIGN_BOTTOM_LEFT, 8, -4);
 
-    lv_obj_t* btn = lv_btn_create(g_dashScreen);
+    lv_obj_t* btn = lv_btn_create(pgDash);
     lv_obj_set_size(btn, 90, 30);
     lv_obj_align(btn, LV_ALIGN_BOTTOM_RIGHT, -8, -4);
     lv_obj_set_style_bg_color(btn, lv_color_hex(kColBtn), 0);
