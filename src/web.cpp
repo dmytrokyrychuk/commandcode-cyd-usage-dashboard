@@ -103,6 +103,7 @@ void sendState(AsyncWebServerRequest* r) {
     o["ssid"] = cfg.ssid;
     o["token"] = config::tokenFingerprint();
     o["refresh"] = cfg.refreshSec;
+    o["idle"] = cfg.idleBlankMin;
     o["auth"] = config::webAuthEnabled();
     o["provisioned"] = config::isProvisioned();
     String sync = g_syncInfo;
