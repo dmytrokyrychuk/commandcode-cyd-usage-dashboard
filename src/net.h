@@ -25,6 +25,10 @@ bool isOnline();               // STA connected + got IP
 const char* modeName();        // for UI/logs
 int8_t rssi();                 // dBm, 0 if offline
 String localIp();              // STA ip in STA mode, AP ip otherwise
+
+/** SSID to show the user: live STA value if joined, the saved one while
+ *  retrying, the provisioning AP name in AP mode; "" if unprovisioned. */
+String ssid();
 bool apMode();                 // provisioning AP active
 
 /** Force re-evaluation after config edits (drops STA retries back to begin). */

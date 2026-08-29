@@ -143,6 +143,12 @@ String localIp() {
                                              : WiFi.localIP().toString();
 }
 
+String ssid() {
+    if (g_mode == Mode::AP_Provisioning) return String(kApSsid);
+    const String live = WiFi.SSID();
+    return live.length() ? live : config::current().ssid;
+}
+
 bool apMode() { return g_mode == Mode::AP_Provisioning; }
 
 void restart() {

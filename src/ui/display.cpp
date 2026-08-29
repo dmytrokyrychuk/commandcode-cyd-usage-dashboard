@@ -280,6 +280,12 @@ void showDashboard() {
                  cc::lastSyncText().c_str());
         return buf;
     });
+    ui::setDashboardNetInfoCb([]() -> ui::NetInfo {
+        static char ssidBuf[40], ipBuf[24];
+        snprintf(ssidBuf, sizeof ssidBuf, "%s", net::ssid().c_str());
+        snprintf(ipBuf, sizeof ipBuf, "%s", net::localIp().c_str());
+        return {ssidBuf, ipBuf, net::modeName()};
+    });
     ui::setDashboardRefreshCallback(cc::requestRefresh);
     ui::buildDashboard();
 }
