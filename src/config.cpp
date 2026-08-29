@@ -113,14 +113,32 @@ DeviceConfig snapshot() {
     return copy;
 }
 
-bool isProvisioned() { return !g_cfg.ssid.isEmpty(); }
-bool hasApiToken()   { return !g_cfg.apiToken.isEmpty(); }
+void lockConfig()   { ensureLock(); xSemaphoreTake(g_lock, portMAX_DELAY); }
+void unlockConfig() { if (g_lock) xSemaphoreGiveRecursive(g_lock); }
+
+bool isProvisioned() {
+    lockConfig();
+    const bool ok = !g_cfg.ssid.isEmpty();
+    unlockConfig();
+    return ok;
+}
+bool hasApiToken() {
+    lockConfig();
+    const bool ok = !g_cfg.apiToken.isEmpty();
+    unlockConfig();
+    return ok;
+}
 bool webAuthEnabled() {
-    return !g_cfg.webUser.isEmpty() && !g_cfg.webPass.isEmpty();
+    lockConfig();
+    const bool ok = !g_cfg.webUser.isEmpty() && !g_cfg.webPass.isEmpty();
+    unlockConfig();
+    return ok;
 }
 
 String tokenFingerprint() {
-    const String& t = g_cfg.apiToken;
+    lockConfig();
+    const String t = g_cfg.apiToken;  // copy under lock: off-main-task callers
+    unlockConfig();
     if (t.length() <= 8) {
         return t.isEmpty() ? String("(none)") : String("user_…");
     }

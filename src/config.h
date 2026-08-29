@@ -43,6 +43,11 @@ bool update(const std::function<void(DeviceConfig&)>& mutate);
 /** Locked copy for off-main-task readers (web handlers, ccPoll). */
 DeviceConfig snapshot();
 
+/** Recursive config lock for sections update()/snapshot() can't serve.
+ *  Hold time must stay ms-scale; never call Preferences or WiFi inside. */
+void lockConfig();
+void unlockConfig();
+
 /**
  * In-RAM singleton. Practical contract: the String members (ssid, pass,
  * apiToken, webUser, webPass) are only safe to touch from the main task or

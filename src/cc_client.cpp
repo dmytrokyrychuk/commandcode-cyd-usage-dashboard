@@ -61,7 +61,9 @@ void runCycle() {
         publish(s);
         return;
     }
-    const String token = config::current().apiToken;
+    config::lockConfig();
+    const String token = config::current().apiToken;   // String copy under lock
+    config::unlockConfig();
 
     WiFiClientSecure tls;
     tls.setCACert(CC_CA_PEM);  // PROGMEM is flash-mapped on ESP32; BearSSL
