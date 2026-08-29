@@ -32,6 +32,7 @@ namespace {
 cc::UsageSnapshot g_snap;
 const char* (*g_ageCb)() = nullptr;
 void (*g_refreshCb)() = nullptr;
+NetInfo (*g_netCb)() = nullptr;
 
 // ---------------------------------------------------------------------------
 // Palette (values chosen RGB565-exact; see docs/palette.html)
@@ -203,6 +204,37 @@ void make_bar_row(lv_obj_t* parent, int idx) {
     lv_obj_align(row.reset, LV_ALIGN_TOP_LEFT, 0, kBarY + kSegH - kRowIn);
 }
 
+// Card for the info page: same 296x60 chrome as the usage rows. Returns
+// the value label (line 2); caption label out-param may be null.
+lv_obj_t* make_info_card(lv_obj_t* parent, const char* title, int y,
+                         lv_obj_t** captionOut) {
+    lv_obj_t* r = lv_obj_create(parent);
+    lv_obj_set_size(r, kRowW, kRowH);
+    lv_obj_set_pos(r, (320 - kRowW) / 2, y);
+    lv_obj_set_style_bg_color(r, lv_color_hex(kColCard), 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(r, lv_color_hex(kColBorder), 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_radius(r, 8, 0);
+    lv_obj_set_style_pad_all(r, 4, 0);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* t = mk_lbl(r, title, &lv_font_montserrat_14, kColTitle);
+    lv_obj_set_style_text_letter_space(t, 1, 0);
+    lv_obj_align(t, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    lv_obj_t* val = mk_lbl(r, "-", &lv_font_montserrat_16, kColPct);
+    lv_obj_align(val, LV_ALIGN_TOP_LEFT, 0, 20);
+    lv_obj_set_width(val, kRowW - 10);
+    lv_label_set_long_mode(val, LV_LABEL_LONG_DOT);  // long SSIDs must not wrap
+
+    if (captionOut) {
+        *captionOut = mk_lbl(r, "", &lv_font_montserrat_14, kColHint);
+        lv_obj_align(*captionOut, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    }
+    return val;
+}
+
 void renderRow(int idx, const cc::WindowLimit& w) {
     BarRow& row = d_rows[idx];
     char buf[24];
@@ -247,6 +279,13 @@ void dashboard_refresh_cb(lv_timer_t* t) {
 
     if (s.creditsPresent) lv_label_set_text_fmt(d_bal, "$%.2f left", s.remainingCredits);
     else lv_label_set_text(d_bal, "n/a");
+
+    if (i_ssid) {  // info widgets exist until teardown nulls them
+        const NetInfo ni = g_netCb ? g_netCb() : NetInfo{"", "", ""};
+        lv_label_set_text(i_ssid, ni.ssid && ni.ssid[0] ? ni.ssid : "n/a");
+        lv_label_set_text(i_ip, ni.ip && ni.ip[0] ? ni.ip : "n/a");
+        lv_label_set_text(i_mode, ni.mode && ni.mode[0] ? ni.mode : "");
+    }
 }
 
 void refresh_btn_cb(lv_event_t* e) {
@@ -282,25 +321,39 @@ void buildDashboard() {
 
     lv_obj_t* pgDash = mk_page(g_dashScreen, 0);
     lv_obj_t* pgInfo = mk_page(g_dashScreen, 1);
-    (void)pgInfo;  // populated in Task 4
+
+    // --- page 2: network info + Sync (moved off the dashboard) -----------
+    lv_obj_t* ih = mk_lbl(pgInfo, "NETWORK", &lv_font_montserrat_14, kColTitle);
+    lv_obj_set_style_text_letter_space(ih, 1, 0);
+    lv_obj_align(ih, LV_ALIGN_TOP_LEFT, 8, 4);
+
+    i_ssid = make_info_card(pgInfo, "WIFI SSID", kRowsY, nullptr);
+    i_ip = make_info_card(pgInfo, "IP ADDRESS", kRowsY + kRowH + kRowGap, &i_mode);
+
+    lv_obj_t* i_btn = lv_btn_create(pgInfo);
+    lv_obj_set_size(i_btn, 90, 30);
+    lv_obj_align(i_btn, LV_ALIGN_BOTTOM_RIGHT, -8, -4);
+    lv_obj_set_style_bg_color(i_btn, lv_color_hex(kColBtn), 0);
+    lv_obj_set_style_radius(i_btn, 15, 0);
+    lv_obj_t* i_bl = mk_lbl(i_btn, LV_SYMBOL_REFRESH " Sync", &lv_font_montserrat_14, kColPct);
+    lv_obj_center(i_bl);
+    lv_obj_add_event_cb(i_btn, refresh_btn_cb, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* backHint = mk_lbl(pgInfo, LV_SYMBOL_LEFT " Usage", &lv_font_montserrat_14, kColHint);
+    lv_obj_align(backHint, LV_ALIGN_BOTTOM_LEFT, 8, -8);
 
     d_hdr = mk_lbl(pgDash, "...", &lv_font_montserrat_14, kColMuted);
     lv_obj_align(d_hdr, LV_ALIGN_TOP_LEFT, 8, 4);
 
     for (int i = 0; i < kRows; ++i) make_bar_row(pgDash, i);
 
-    // Bottom strip: balance + sync (rows end at y=204)
+    // Bottom strip: balance (left) + swipe hint (right). The Sync pill now
+    // lives on the info page (pgInfo) — see the page-2 block above.
     d_bal = mk_lbl(pgDash, "n/a", &lv_font_montserrat_28, kColOk);
     lv_obj_align(d_bal, LV_ALIGN_BOTTOM_LEFT, 8, -4);
 
-    lv_obj_t* btn = lv_btn_create(pgDash);
-    lv_obj_set_size(btn, 90, 30);
-    lv_obj_align(btn, LV_ALIGN_BOTTOM_RIGHT, -8, -4);
-    lv_obj_set_style_bg_color(btn, lv_color_hex(kColBtn), 0);
-    lv_obj_set_style_radius(btn, 15, 0);
-    lv_obj_t* bl = mk_lbl(btn, LV_SYMBOL_REFRESH " Sync", &lv_font_montserrat_14, kColPct);
-    lv_obj_center(bl);
-    lv_obj_add_event_cb(btn, refresh_btn_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* fwdHint = mk_lbl(pgDash, "Info " LV_SYMBOL_RIGHT, &lv_font_montserrat_14, kColHint);
+    lv_obj_align(fwdHint, LV_ALIGN_BOTTOM_RIGHT, -8, -8);
 
     d_refresh_timer = lv_timer_create(dashboard_refresh_cb, 1000, nullptr);
     dashboard_refresh_cb(nullptr);
@@ -311,8 +364,10 @@ void setDashboardData(const cc::UsageSnapshot& snap) { g_snap = snap; }
 void setDashboardAgeText(const char* (*cb)()) { g_ageCb = cb; }
 void setDashboardRefreshCallback(void (*cb)()) { g_refreshCb = cb; }
 
-// Temporary stubs — real bodies land with the info page (Task 4).
-void setDashboardNetInfoCb(NetInfo (*cb)()) { (void)cb; }
-void scrollDashboardToPage(int page) { (void)page; }
+void setDashboardNetInfoCb(NetInfo (*cb)()) { g_netCb = cb; }
+
+void scrollDashboardToPage(int page) {
+    if (g_dashScreen) lv_obj_scroll_to_x(g_dashScreen, page ? 320 : 0, LV_ANIM_OFF);
+}
 
 }  // namespace ui
