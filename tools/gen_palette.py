@@ -9,7 +9,7 @@ Usage: python3 tools/gen_palette.py [-o docs/palette.html]
 """
 import argparse
 import datetime
-import math
+
 import re
 from pathlib import Path
 
@@ -23,20 +23,21 @@ HEX_RE = re.compile(r"0x([0-9a-fA-F]{6})\b")
 # role name, human note (keyed by lowercase hex)
 ROLES = {
     "0b0e14": ("Screen background", "dashboard + boot screen canvas"),
-    "151a23": ("Card background", "the 5-HOUR / WEEKLY widget bg - intended dark navy"),
+    "151a23": ("Card background", "the 5-HOUR / WEEKLY / MONTHLY widget rows - intended dark navy"),
     "111827": ("Status bar background", "boot screen bottom bar"),
-    "232b38": ("Border / arc track", "card border, arc MAIN ring"),
+    "232b38": ("Border / track", "row border, boot arc track"),
     "233043": ("Button background", "Sync button"),
     "1f2937": ("Track / heartbeat-off", "boot arc track, dim heart dot"),
     "e5e7eb": ("Primary text", "values, title, button label"),
     "9ca3af": ("Muted text", "header line, clock"),
-    "8b96a5": ("Card titles", "'5-HOUR' / 'WEEKLY' labels"),
+    "8b96a5": ("Row titles", "'5-HOUR LIMIT' / 'WEEKLY LIMIT' / 'MONTHLY LIMIT'"),
     "6b7280": ("Hint text", "reset countdowns, demo caption"),
-    "38bdf8": ("Accent sky", "5-HOUR arc indicator, knob, demo %"),
-    "a78bfa": ("Accent violet", "WEEKLY arc indicator"),
+    "38bdf8": ("Accent sky", "boot demo arc indicator, knob, demo %"),
     "22c55e": ("OK / balance", "green status, balance text, heartbeat"),
-    "fbbf24": ("Warning", "amber status header, boot status text"),
-    "ef4444": ("Critical", "red status header"),
+    "fbbf24": ("Warning", "amber status header + >=70% bar fill, boot status text"),
+    "ef4444": ("Critical", "red status header + >=90% bar fill"),
+    "10b981": ("Bar fill", "emerald segment, usage < 70%"),
+    "143226": ("Bar track", "unfilled segment = 15% emerald over card bg, flattened RGB565-exact"),
 }
 
 
@@ -73,20 +74,6 @@ def panelify(h):
     return "%02x%02x%02x" % q
 
 
-def _pt(cx, cy, r, deg):
-    a = math.radians(deg)
-    return (cx + r * math.cos(a), cy + r * math.sin(a))
-
-
-def arc_path(cx, cy, r, a0, a1):
-    """SVG arc clockwise from angle a0 to a1 (deg; 0 = 3 o'clock, clockwise —
-    matches LVGL's trigo mapping, lv_arc.c:348-349). LVGL 8 default arc:
-    270 deg of track (bg_angle_start=135 -> 45, gap at the bottom,
-    lv_arc.c:394), fill starts at 135 deg."""
-    x0, y0 = _pt(cx, cy, r, a0)
-    x1, y1 = _pt(cx, cy, r, a1)
-    large = 1 if (a1 - a0) % 360 > 180 else 0
-    return f"M {x0:.2f} {y0:.2f} A {r} {r} 0 {large} 1 {x1:.2f} {y1:.2f}"
 
 
 def build_mockup(title, caption, approx):
@@ -95,46 +82,38 @@ def build_mockup(title, caption, approx):
     c = lambda h: panelify(h) if approx else h
     screen, card, border = c("0b0e14"), c("151a23"), c("232b38")
     text, muted, title_g, hint = c("e5e7eb"), c("9ca3af"), c("8b96a5"), c("6b7280")
-    sky, violet, green, btnbg = c("38bdf8"), c("a78bfa"), c("22c55e"), c("233043")
+    green, btnbg = c("22c55e"), c("233043")
+    fill, dim, warm, hot = c("10b981"), c("143226"), c("fbbf24"), c("ef4444")
 
-    def card_svg(x, label, colr, val_txt, reset_txt, frac):
-        cx = x + 75.0                      # card center (cards are 150 wide)
-        acy = 28 + 150 - 6 - 55            # arc BOTTOM_MID -6, arc box 110 -> cy=117
-        # Ring geometry MEASURED from a real sim capture (ccyd_sim BMP scan at
-        # 180deg/0deg): band spans r=46..55.5 -> outer edge = box edge (55),
-        # width ~10, stroke midpoint ~50.5. (Theme 15dpx applies only if
-        # lv_theme_default_init ran with dpi 130; here width resolves ~10px.)
-        w, r = 10, 50.5
-        track = arc_path(cx, acy, r, 135, 405)          # 270 deg, gap at bottom
-        end = 135 + 270 * frac                          # indicator from 135 deg
-        ind = arc_path(cx, acy, r, 135, end) if frac > 0 else ""
-        kx, ky = _pt(cx, acy, r, end)                   # knob at indicator head
-        knob = (f'<circle cx="{kx:.2f}" cy="{ky:.2f}" r="{w / 2 + 0.5:.1f}" fill="#{colr}"/>'
-                if frac > 0 else "")
+    def row_svg(i, label, pct_txt, fill_n, reset_txt, colr):
+        y = 20 + i * 62                      # kRowsY + i*(kRowH+kRowGap)
+        segs = "".join(
+            f'<rect x="{17 + k * 12}" y="{y + 23}" width="10" height="16" rx="2" '
+            f'fill="#{colr if k < fill_n else dim}"/>'
+            for k in range(24))
         return f"""
-    <!-- card at ({x},28) 150x150 rx10, border 1, pad 6 -->
-    <rect x="{x}" y="28" width="150" height="150" rx="10" fill="#{card}" stroke="#{border}" stroke-width="1"/>
-    <text x="{cx}" y="44" text-anchor="middle" font-size="11" letter-spacing="1" fill="#{title_g}">{label}</text>
-    <path d="{track}" fill="none" stroke="#{border}" stroke-width="{w}" stroke-linecap="round"/>
-    <path d="{ind}" fill="none" stroke="#{colr}" stroke-width="{w}" stroke-linecap="round"/>
-    {knob}
-    <text x="{cx}" y="{acy + 9:.0f}" text-anchor="middle" font-size="26" font-weight="600" fill="#{text}">{val_txt}</text>
-    <text x="{cx}" y="{acy + 32:.0f}" text-anchor="middle" font-size="11" fill="#{hint}">{reset_txt}</text>"""
+    <!-- row {i} at (12,{y}) 296x60 rx8 border 1 pad 4 -->
+    <rect x="12" y="{y}" width="296" height="60" rx="8" fill="#{card}" stroke="#{border}" stroke-width="1"/>
+    <text x="17" y="{y + 16}" font-size="11" letter-spacing="1" fill="#{title_g}">{label}</text>
+    <text x="303" y="{y + 16}" font-size="11" text-anchor="end" fill="#{text}">{pct_txt}</text>
+    {segs}
+    <text x="17" y="{y + 50}" font-size="11" fill="#{hint}">{reset_txt}</text>"""
 
     return f"""
   <figure class="mock">
     <figcaption><b>{title}</b><span>{caption}</span></figcaption>
     <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="{title}"
          style="background:#{screen};image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
-    <!-- d_hdr: TOP_LEFT 8,6, montserrat_14, OK-status green -->
+    <!-- d_hdr: TOP_LEFT 8,4, montserrat_14, OK-status green -->
     <text x="8" y="19" font-size="12" fill="#{green}">Claude Max - synced 12s ago</text>
-{card_svg(6, "5-HOUR", sky, "42%", "3h12m", 0.42)}
-{card_svg(164, "WEEKLY", violet, "66%", "2d04h", 0.66)}
-    <!-- d_bal: BOTTOM_LEFT 8,-8, montserrat_28 green -->
+{row_svg(0, "5-HOUR LIMIT", "43%", 10, "Resets in 42m", fill)}
+{row_svg(1, "WEEKLY LIMIT", "60%", 14, "Resets in 3d 0h", fill)}
+{row_svg(2, "MONTHLY LIMIT", "84%", 20, "Resets on Sep 1", warm)}
+    <!-- d_bal: BOTTOM_LEFT 8,-4, montserrat_28 green -->
     <text x="8" y="229" font-size="24" font-weight="600" fill="#{green}">$18.42 left</text>
-    <!-- Sync btn: BOTTOM_RIGHT -8,-6, 90x34, bg 0x233043 -->
-    <rect x="222" y="200" width="90" height="34" rx="17" fill="#{btnbg}"/>
-    <text x="267" y="221" text-anchor="middle" font-size="12" fill="#{text}">&#8635; Sync</text>
+    <!-- Sync btn: BOTTOM_RIGHT -8,-4, 90x30, bg 0x233043 -->
+    <rect x="222" y="206" width="90" height="30" rx="15" fill="#{btnbg}"/>
+    <text x="267" y="224" text-anchor="middle" font-size="12" fill="#{text}">&#8635; Sync</text>
     </svg>
   </figure>"""
 
@@ -269,11 +248,12 @@ def main():
   </div>
   <p class="mocknote">Recreation of <code>ui::buildDashboard()</code> at native 320&times;240
   (2&times; zoom): geometry and colors copied from <code>src/ui/dashboard.cpp</code> &mdash;
-  cards 150&times;150 at x=6/164, 270&deg; arcs starting at 135&deg; (verified against
-  <code>lv_arc.c:394</code>), ring width/radius measured off a real <code>ccyd_sim</code> BMP
-  capture, sample values 42&nbsp;% / 66&nbsp;%. <b>Status update (photo of this exact page vs.
-  the real CYD):</b> the panel&rsquo;s actual defect was stronger than this warm-skew model
-  &mdash; gray arcs rendered <span style="color:#86efac"><b>bright green</b></span>, the navy
+  three 296&times;60 rows at y=20/82/144, each a 24-segment bar of 10&times;16 px tiles with
+  2&nbsp;px gaps (24&times;10&nbsp;+&nbsp;23&times;2&nbsp;=&nbsp;286&nbsp;px, verified against
+  real <code>ccyd_sim</code> BMP captures), sample values 43&nbsp;% / 60&nbsp;% / 84&nbsp;%
+  (last one amber, the &ge;70&nbsp;% threshold). <b>Status update (photo of this exact page vs.
+  the real CYD):</b> the panel&rsquo;s actual defect at the time was stronger than this warm-skew
+  model &mdash; gray arcs rendered <span style="color:#86efac"><b>bright green</b></span>, the navy
   Sync button <span style="color:#fca5a5"><b>red</b></span>, and card bg a hard pink. Those are
   not gamma artifacts: they are the RGB565 <b>byteswap</b> fingerprint (0x232b38&rarr;(66,231,8)
   green, 0x233043&rarr;(140,4,8) red, 0x151a23&rarr;(197,130,132) pink &mdash; every channel

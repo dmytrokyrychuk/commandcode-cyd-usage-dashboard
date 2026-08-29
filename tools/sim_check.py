@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Assert a sim screenshot shows the dashboard, not a blank/black window.
 
-Colors come from src/ui/dashboard.cpp: screen bg 0x0b0e14, card bg 0x151a23,
-5-hour indicator 0x38bdf8, weekly 0xa78bfa, balance green 0x22c55e.
+Colors/geometry come from src/ui/dashboard.cpp: screen bg 0x0b0e14, row card
+bg 0x151a23, border 0x232b38, filled segment 0x10b981 (emerald), unfilled
+0x143226 (dim emerald), balance green 0x22c55e. Bars are custom-drawn (one
+lv_obj per bar, 24 rects): rows 296x60 at y = 20/82/144 (1px border + 4px
+pad), segments 10x16 at x = 17 + 12k, bar top = row y + 23.
 The dashboard has no entry animation, so samples are deterministic per
 scenario; tol absorbs RGB565 quantization (<=8 per channel) and font AA.
 
@@ -10,6 +13,22 @@ Usage: sim_check.py shot.bmp [--degraded]
 """
 import struct
 import sys
+
+ROWS = 3
+SEGS = 24
+ROW_Y = (20, 82, 144)   # mirrors kRowsY + i * (kRowH + kRowGap)
+BAR_TOP_OFF = 23        # kBarY within the row box
+BAR_H = 16              # kSegH
+SEG_X0 = 17             # content left: row x (12) + border (1) + pad (4)
+SEG_STEP = 12           # kSegW + kSegGap
+
+CARD = (0x15, 0x1A, 0x23)
+SCREEN = (0x0B, 0x0E, 0x14)
+GREEN = (0x22, 0xC5, 0x5E)
+EMERALD = (0x10, 0xB9, 0x81)   # kColFill
+AMBER = (0xFB, 0xBF, 0x24)     # kColWarm
+HOT = (0xEF, 0x44, 0x44)       # kColHot
+DIM = (0x14, 0x32, 0x26)       # kColDim
 
 
 def read_bmp24(path):
@@ -45,35 +64,75 @@ def count_near(w, img, x0, x1, y0, y1, want, tol):
                if near(px(w, img, x, y), want, tol))
 
 
+def classify(c):
+    """Nearest-palette match with a sanity distance cap. RGB565 round-trips
+    move colors <=8/channel (AA edges a bit more); anything farther is '?'
+    (which the caller treats as geometry drift)."""
+    best, bestd = "?", None
+    for name, ref in (("fill", EMERALD), ("fill", AMBER), ("fill", HOT),
+                      ("dim", DIM), ("card", CARD), ("screen", SCREEN)):
+        d = max(abs(int(u) - int(v)) for u, v in zip(c, ref))
+        if bestd is None or d < bestd:
+            best, bestd = name, d
+    return best if bestd <= 40 else "?"
+
+
+def row_segments(w, img, i):
+    """Classify the 3 center columns of each 10px segment on the bar's
+    vertical middle line; majority wins (edges antialias against gaps)."""
+    y = ROW_Y[i] + BAR_TOP_OFF + BAR_H // 2
+    out = []
+    for k in range(SEGS):
+        votes = [classify(px(w, img, SEG_X0 + k * 12 + dx, y))
+                 for dx in (3, 4, 5)]
+        for want in ("fill", "dim", "card"):
+            if votes.count(want) >= 2:
+                out.append(want)
+                break
+        else:
+            out.append("?")
+    return out
+
+
 def main():
     path = sys.argv[1]
     degraded = "--degraded" in sys.argv
     w, h, img = read_bmp24(path)
     assert (w, h) == (320, 240), f"size {w}x{h}"
 
-    # card interiors away from arcs/text must be card color, not black:
-    for name, x, y in [("L card", 20, 40), ("R card", 300, 40)]:
+    # row card interiors away from text must be card color, not black:
+    for name, x, y in [("row 0", 200, 30), ("row 2", 200, 196)]:
         got = px(w, img, x, y)
-        assert near(got, (0x15, 0x1a, 0x23)), f"{name} bg wrong: {got}"
+        assert near(got, CARD), f"{name} bg wrong: {got}"
     got = px(w, img, 2, 2)
-    assert near(got, (0x0b, 0x0e, 0x14)), f"screen bg wrong: {got}"
+    assert near(got, SCREEN), f"screen bg wrong: {got}"
 
-    # arcs: left card x 6..156 y 28..178; indicator rings inside y 60..172.
-    # (LVGL draws a small round-capped stub even at value 0, hence the
-    # non-zero cyan floor in degraded; the balance label is created green and
-    # the firmware keeps that color even for "n/a" — known cosmetic quirk, so
-    # green is only asserted as a liveness check, not as a value signal.)
-    cyan = count_near(w, img, 12, 150, 60, 172, (0x38, 0xbd, 0xf8), 70)
-    violet = count_near(w, img, 170, 308, 60, 172, (0xa7, 0x8b, 0xfa), 70)
-    green = count_near(w, img, 8, 150, 205, 238, (0x22, 0xc5, 0x5e), 70)
+    # bars: every segment must classify as fill or dim (a '?' or 'card' in
+    # the band means the geometry drifted from dashboard.cpp's constants).
+    for i in range(ROWS):
+        segs = row_segments(w, img, i)
+        bad = [k for k, s in enumerate(segs) if s not in ("fill", "dim")]
+        assert not bad, (f"row {i}: segments {bad} neither filled nor dim: "
+                         + "".join({"fill": "F", "dim": "d", "card": "c",
+                                    "?": "x"}[s] for s in segs))
+        lit = sum(1 for s in segs if s == "fill")
+        if degraded:
+            # all three windows absent (n/a) -> nothing lit, LVGL draws no
+            # round-cap stub unlike the old arcs: exactly 0.
+            assert lit == 0, f"degraded row {i} must be all-dim (fill={lit})"
+        else:
+            # sim/sim_main.cpp: 5h 21.5/50=43% -> 10, wk 120/200=60% -> 14,
+            # monthly 36/75.99=47.4% -> 11 (half-up of pct*24/100)
+            want = (10, 14, 11)[i]
+            assert lit == want, f"row {i} fill count {lit}, expected {want}"
+        print(f"row {i}: {lit}/{SEGS} segments")
+
+    # the balance label is created green and the firmware keeps that color
+    # even for "n/a" — known cosmetic quirk, so green is only a liveness
+    # check, not a value signal.
+    green = count_near(w, img, 8, 150, 205, 238, GREEN, 70)
     assert green > 20, f"balance text missing (green={green})"
-    if degraded:
-        assert violet < 100, f"degraded weekly arc should be empty (violet={violet})"
-        assert cyan < 500, f"degraded 5h arc should be ~empty (cyan={cyan})"
-    else:
-        assert cyan > 700, f"left arc too small (cyan={cyan})"
-        assert violet > 700, f"weekly arc too small (violet={violet})"
-    print(f"OK {w}x{h} cyan={cyan} violet={violet} green={green}")
+    print(f"OK {w}x{h} green={green}")
     return 0
 
 

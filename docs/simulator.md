@@ -27,9 +27,13 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
   that the fixtures still contain will render wrong in the sim *and* in the
   native unit tests — by design.
 - **Pixel assertions.** `tools/sim_check.py` reads the 24-bit BMP with stdlib
-  only and asserts card/screen colors plus arc indicator-pixel counts
-  (cyan=5-HOUR 0x38bdf8, violet=WEEKLY 0xa78bfa). The dashboard has no entry
-  animation, so renders are deterministic per scenario.
+  only and asserts screen/row colors plus the *segment count* of each of the
+  three 24-segment bars (emerald `0x10b981` filled, dim `0x143226` unfilled):
+  the ok scenario must light 10/14/11, the degraded scenario exactly 0. The
+  geometry constants are mirrored from `src/ui/dashboard.cpp` (rows at
+  y=20/82/144, 10×16 segments on a 12px pitch from x=17), so a layout drift
+  fails loudly instead of silently sampling the gap. The dashboard has no
+  entry animation, so renders are deterministic per scenario.
 
 ## Dependency version policy (do not drift)
 
@@ -60,11 +64,24 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
 - `credits_full.json`'s fiveHour `resetAt` (1786800000 = 2026-08-15) is a
   *captured* timestamp that ages out. `buildSnapshot()` re-pins both window
   countdowns relative to sim `now` instead of editing the shared fixture
-  (native parser tests assert its literal values).
+  (native parser tests assert its literal values). It also overrides the
+  window values (43% / 60%) and the derived MONTHLY window's inputs
+  (`totalCost` 36 / 75.99 = 47%, `periodEndEpoch` +3d5h) so the three bars
+  show distinct, deterministic fill counts (10/14/11) for the checker.
+- MONTHLY is not an API field: `cc::monthlyWindow()` derives it as
+  usage-summary `totalCost` over total credit allowance, resetting at the
+  subscription `currentPeriodEnd` (see docs/api-notes.md). The degraded
+  scenario leaves it absent -> "n/a" + an all-dim bar.
 - Degraded scenario (`--scenario degraded`): whoami + empty credits ->
   "n/a" values; the balance label is created green and stays green even for
   "n/a" text (pre-existing cosmetic quirk in `dashboard_refresh_cb`; the
   checker documents it).
+- `--frames N` also prints the LVGL pool report (total/used/frag): the
+  firmware runs the identical widget code in a 32 KB pool, so this is the
+  cheap early-warning for LV_MEM_SIZE pressure.
+- In a sandbox/WSL-headless shell, run with `SDL_VIDEODRIVER=dummy`: the
+  window is created hidden for `--frames` anyway, and the flush buffer —
+  not the window — is the screenshot source.
 - Screenshots are true 24-bit BMPs; write to `*.bmp`. (Convert with
   `magick`/GIMP if needed — the stdlib reader in sim_check.py handles them.)
 

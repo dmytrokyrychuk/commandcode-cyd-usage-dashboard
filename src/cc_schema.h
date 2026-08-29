@@ -55,7 +55,12 @@ struct UsageSnapshot {
     // subscription (/alpha/billing/subscriptions)
     bool subPresent = false;
     char plan[24] = {0};
-    char periodEndIso[28] = {0};
+    char periodEndIso[28] = {0};   // raw string member ("" if not a string)
+    // currentPeriodEnd normalized to epoch seconds (0 = unknown). Kept beside
+    // periodEndIso because parseIso8601() is lenient: a bare "2026-09-01"
+    // would be rewritten by a derived ISO string, and the raw text is what the
+    // provisioning UI/tests assert.
+    uint32_t periodEndEpoch = 0;
 
     // usage summary (/alpha/usage/summary)
     bool summaryPresent = false;
@@ -67,6 +72,23 @@ struct UsageSnapshot {
     uint32_t fetchedAtEpoch = 0;  // 0 = never synced
     Status status = Status::ParseFail;
 };
+
+// Derived "MONTHLY" window (the official usage dashboard shows 5h / weekly /
+// monthly bars, but the API's windowLimits only expose two). Convention:
+// cycle-to-date spend (summary.totalCost) against the total credit allowance
+// (remainingCredits = monthly + purchased + free), resetting at the
+// subscription period end. Present only when both sides parsed; renders "n/a"
+// otherwise — never a fake zero.
+inline WindowLimit monthlyWindow(const UsageSnapshot& s) {
+    WindowLimit w;
+    if (s.summaryPresent && s.creditsPresent && s.remainingCredits > 0.f) {
+        w.used = s.totalCost;
+        w.cap = s.remainingCredits;
+        w.resetAtEpoch = s.periodEndEpoch;
+        w.present = true;
+    }
+    return w;
+}
 
 namespace parse {
 

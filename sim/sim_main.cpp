@@ -166,10 +166,18 @@ cc::UsageSnapshot buildSnapshot(bool degraded) {
         // stays untouched: the native parser tests assert its exact values.)
         s.fiveHour.present = true;
         s.fiveHour.used = 21.5f;
-        s.fiveHour.cap = 50.0f;  // -> 43%
+        s.fiveHour.cap = 50.0f;  // -> 43% -> 10/24 segments
         s.fiveHour.resetAtEpoch = s.fetchedAtEpoch + 42 * 60;
         s.weekly.present = true;
-        s.weekly.resetAtEpoch = s.fetchedAtEpoch + 3 * 86400 + 41 * 60;  // 72h41m
+        s.weekly.resetAtEpoch = s.fetchedAtEpoch + 3 * 86400 + 41 * 60;  // 3d 0h
+        // MONTHLY is derived (cc::monthlyWindow): totalCost / remainingCredits.
+        // Fixtures give 4.21/75.99 = 5.5% (a single lit segment); re-pin the
+        // spend to mid-scale so all three bars differ, and give the derived
+        // window a future period end (sub_full.json's 2026-09-01 ages out).
+        s.summaryPresent = true;
+        s.totalCost = 36.0f;      // 36 / 75.99 = 47% -> 11/24 segments
+        s.totalCount = 1234;
+        s.periodEndEpoch = s.fetchedAtEpoch + 3 * 86400 + 5 * 3600;  // 3d 5h
         g_age = "SIM - ok";
     }
     return s;
@@ -268,6 +276,20 @@ int main(int argc, char** argv) {
             lv_tick_inc(now - last);  // LVGL 8.3 tick feed (no lv_tick_set_cb)
             last = now;
         }
+    }
+
+    // The firmware builds its 32 KB LVGL pool from the same widget code, so
+    // report pool consumption here: the sim's own pool is 256 KB, but
+    // used/max_used bytes transfer 1:1 (lv_conf.h aside from LV_MEM_SIZE).
+    if (frames) {
+        lv_mem_monitor_t m;
+        lv_mem_monitor(&m);
+        std::printf("[sim] lvgl pool: total=%lu used=%lu (%u%%) frag=%u%% peak_payload=%lu\n",
+                    (unsigned long)m.total_size,
+                    (unsigned long)(m.total_size - m.free_size),
+                    (unsigned)m.used_pct,
+                    (unsigned)m.frag_pct,
+                    (unsigned long)m.max_used);
     }
 
     if (shot) {

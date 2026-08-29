@@ -1,6 +1,24 @@
 /**
  * dashboard.cpp — usage dashboard screen, shared by firmware and PC sim.
  * Moved verbatim out of display.cpp; data injection via dashboard.h.
+ *
+ * Widget layout mirrors the official CommandCode usage dashboard: stacked
+ * rows (5-HOUR / WEEKLY / MONTHLY LIMIT), each an uppercase tracked label +
+ * right-aligned percent on one line, a 24-segment horizontal bar, and a
+ * "Resets ..." caption. Threshold colors: emerald < 70%, amber 70-89%,
+ * red >= 90%; unfilled segments are a dim emerald tint of the card bg.
+ *
+ * The segments are NOT 72 lv_objs: each bar is one object painted by an
+ * LV_EVENT_DRAW_MAIN handler. Object count matters — LVGL lives in the
+ * 32 KB LV_MEM_SIZE pool (no PSRAM on the CYD) and an lv_obj plus its local
+ * styles costs ~150 B. The lit-segment state lives in the static BarRow and
+ * the draw cb reads it through user_data, so a refresh only invalidates the
+ * bar when fill count/color actually changed.
+ *
+ * Geometry (320x240, RGB565): rows 296x60 at y = 20/82/144, 1px border +
+ * 4px pad. Segments are 10 px wide with 2 px gaps: 24*10 + 23*2 = 286,
+ * exact — no flex rounding. sim_check.py mirrors these numbers
+ * (segment x = 17 + 12k, bar top = row y + 23, height 16).
  */
 #include "dashboard.h"
 
@@ -16,14 +34,56 @@ const char* (*g_ageCb)() = nullptr;
 void (*g_refreshCb)() = nullptr;
 
 // ---------------------------------------------------------------------------
-// Dashboard (phase 5)
+// Palette (values chosen RGB565-exact; see docs/palette.html)
 // ---------------------------------------------------------------------------
-lv_obj_t *d_screen = nullptr;
-lv_obj_t *d_arc5 = nullptr, *d_arcw = nullptr;
-lv_obj_t *d_val5 = nullptr, *d_valw = nullptr;
-lv_obj_t *d_bal = nullptr, *d_hdr = nullptr;
-lv_obj_t *d_r5 = nullptr, *d_rw = nullptr;
+constexpr uint32_t kColScreen = 0x0b0e14;  // canvas
+constexpr uint32_t kColCard   = 0x151a23;  // row chrome bg
+constexpr uint32_t kColBorder = 0x232b38;  // row chrome border
+constexpr uint32_t kColTitle  = 0x8b96a5;  // "5-HOUR LIMIT"
+constexpr uint32_t kColPct    = 0xe5e7eb;  // right-aligned percent
+constexpr uint32_t kColHint   = 0x6b7280;  // reset caption
+constexpr uint32_t kColMuted  = 0x9ca3af;  // header until status-colored
+constexpr uint32_t kColOk     = 0x22c55e;  // balance
+constexpr uint32_t kColBtn    = 0x233043;  // sync button bg
+constexpr uint32_t kColFill   = 0x10b981;  // emerald: < 70%
+constexpr uint32_t kColWarm   = 0xfbbf24;  // amber: 70-89%
+constexpr uint32_t kColHot    = 0xef4444;  // red: >= 90%
+// emerald at 15% over kColCard, flattened to an opaque RGB565-exact tint
+// (LVGL translucency over a parent is not free on this driver): 0x143226.
+constexpr uint32_t kColDim    = 0x143226;
+
+// ---------------------------------------------------------------------------
+// Layout constants — sim_check.py's row math mirrors these numbers.
+// ---------------------------------------------------------------------------
+constexpr int kRows   = 3;
+constexpr int kSegs   = 24;   // one segment = 4 percentage points
+constexpr int kRowW   = 296;
+constexpr int kRowH   = 60;
+constexpr int kRowGap = 2;
+constexpr int kRowsY  = 20;   // first row top (screen-relative)
+constexpr int kRowIn  = 5;    // row border(1) + pad(4) = content inset
+constexpr int kBarX   = 5;    // bar box within the row (== content left)
+constexpr int kBarY   = 23;   // bar box top within the row
+constexpr int kSegW   = 10;
+constexpr int kSegH   = 16;
+constexpr int kSegGap = 2;
+constexpr int kBarW   = kSegs * kSegW + (kSegs - 1) * kSegGap;  // 286
+
+lv_obj_t *d_hdr = nullptr;
+lv_obj_t *d_bal = nullptr;
 lv_timer_t *d_refresh_timer = nullptr;
+
+struct BarRow {
+    lv_obj_t* bar = nullptr;
+    lv_obj_t* pct = nullptr;     // right-aligned value label
+    lv_obj_t* reset = nullptr;   // caption below the bar
+    uint8_t fill = 0;            // lit segment count, read by the draw cb
+    uint32_t color = kColDim;    // threshold color of the lit segments
+};
+BarRow d_rows[kRows];
+
+const char* const kRowTitle[kRows] = {"5-HOUR LIMIT", "WEEKLY LIMIT",
+                                      "MONTHLY LIMIT"};
 
 const char* pctOrNA(const cc::WindowLimit& w, char* out, size_t n) {
     if (!w.present) return "n/a";
@@ -31,26 +91,26 @@ const char* pctOrNA(const cc::WindowLimit& w, char* out, size_t n) {
     return out;
 }
 
-uint32_t d_resetText(const cc::WindowLimit& w, char* out, size_t n) {
-    if (!w.present || !w.resetAtEpoch) { out[0] = '\0'; return 0; }
+// "Resets in 42m" / "Resets in 3h41m" / "Resets in 6d 23h" / "Resets on Sep 2".
+// ASCII only: built-in Montserrat lacks em-dash/middot glyphs (see cd07b90).
+void d_resetText(const cc::WindowLimit& w, char* out, size_t n) {
+    if (!w.present) { snprintf(out, n, "n/a"); return; }
+    if (!w.resetAtEpoch) { out[0] = '\0'; return; }
     const int32_t left = static_cast<int32_t>(w.resetAtEpoch - (uint32_t)time(nullptr));
-    if (left <= 0) { snprintf(out, n, "now"); return 0; }
-    if (left < 3600) snprintf(out, n, "%dm", (int)(left / 60));
-    else snprintf(out, n, "%dh%02dm", (int)(left / 3600), (int)(left % 3600 / 60));
-    return 0;
-}
-
-lv_obj_t* make_card(lv_obj_t* parent, int x, int y, int w, int h) {
-    lv_obj_t* c = lv_obj_create(parent);
-    lv_obj_set_size(c, w, h);
-    lv_obj_set_pos(c, x, y);
-    lv_obj_set_style_bg_color(c, lv_color_hex(0x151a23), 0);
-    lv_obj_set_style_border_color(c, lv_color_hex(0x232b38), 0);
-    lv_obj_set_style_border_width(c, 1, 0);
-    lv_obj_set_style_radius(c, 10, 0);
-    lv_obj_set_style_pad_all(c, 6, 0);
-    lv_obj_clear_flag(c, LV_OBJ_FLAG_SCROLLABLE);
-    return c;
+    if (left <= 0) { snprintf(out, n, "Resets now"); return; }
+    if (left < 3600) snprintf(out, n, "Resets in %dm", (int)(left / 60));
+    else if (left < 48 * 3600) snprintf(out, n, "Resets in %dh%02dm",
+                                        (int)(left / 3600), (int)(left % 3600 / 60));
+    else if (left < 7 * 86400) snprintf(out, n, "Resets in %dd %dh",
+                                        (int)(left / 86400), (int)(left % 86400 / 3600));
+    else {
+        time_t t = static_cast<time_t>(w.resetAtEpoch);
+        struct tm tmv;
+        gmtime_r(&t, &tmv);
+        char mon[4];
+        strftime(mon, sizeof mon, "%b", &tmv);
+        snprintf(out, n, "Resets on %s %d", mon, (int)tmv.tm_mday);
+    }
 }
 
 lv_obj_t* mk_lbl(lv_obj_t* parent, const char* txt, const lv_font_t* font, uint32_t col) {
@@ -61,12 +121,101 @@ lv_obj_t* mk_lbl(lv_obj_t* parent, const char* txt, const lv_font_t* font, uint3
     return l;
 }
 
+// Paints this bar's 24 segments. user_data points at the row's BarRow:
+// static storage that outlives any screen (teardown precedes rebuild).
+void bar_draw_cb(lv_event_t* e) {
+    const BarRow& row = *static_cast<const BarRow*>(lv_event_get_user_data(e));
+    lv_draw_ctx_t* draw_ctx = lv_event_get_draw_ctx(e);
+    const lv_area_t* c = &lv_event_get_target(e)->coords;
+
+    lv_draw_rect_dsc_t seg;
+    for (int i = 0; i < kSegs; ++i) {
+        lv_area_t a;
+        a.x1 = c->x1 + i * (kSegW + kSegGap);
+        a.x2 = a.x1 + kSegW - 1;
+        a.y1 = c->y1;
+        a.y2 = c->y2;
+        lv_draw_rect_dsc_init(&seg);
+        seg.bg_color = (i < row.fill) ? lv_color_hex(row.color)
+                                      : lv_color_hex(kColDim);
+        seg.bg_opa = LV_OPA_COVER;
+        seg.radius = 2;
+        lv_draw_rect(draw_ctx, &seg, &a);
+    }
+}
+
+void make_bar_row(lv_obj_t* parent, int idx) {
+    BarRow& row = d_rows[idx];
+    row = BarRow{};
+
+    lv_obj_t* r = lv_obj_create(parent);
+    lv_obj_set_size(r, kRowW, kRowH);
+    lv_obj_set_pos(r, (320 - kRowW) / 2, kRowsY + idx * (kRowH + kRowGap));
+    lv_obj_set_style_bg_color(r, lv_color_hex(kColCard), 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(r, lv_color_hex(kColBorder), 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_radius(r, 8, 0);
+    lv_obj_set_style_pad_all(r, 4, 0);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+
+    // Line 1: "5-HOUR LIMIT" ......... "43%"
+    lv_obj_t* title = mk_lbl(r, kRowTitle[idx], &lv_font_montserrat_14, kColTitle);
+    lv_obj_set_style_text_letter_space(title, 1, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 0, 0);
+    row.pct = mk_lbl(r, "-", &lv_font_montserrat_14, kColPct);
+    lv_obj_align(row.pct, LV_ALIGN_TOP_RIGHT, 0, 0);
+
+    // Line 2: segment bar (one object, custom-drawn — see bar_draw_cb).
+    // Align offsets are content-box-relative: content starts at row+5
+    // (1px border + 4px pad, see lv_obj_move_to).
+    lv_obj_t* bar = lv_obj_create(r);
+    lv_obj_set_size(bar, kBarW, kSegH);
+    lv_obj_align(bar, LV_ALIGN_TOP_LEFT, kBarX - kRowIn, kBarY - kRowIn);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(bar, 0, 0);
+    lv_obj_set_style_pad_all(bar, 0, 0);
+    lv_obj_set_style_radius(bar, 0, 0);
+    lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(bar, bar_draw_cb, LV_EVENT_DRAW_MAIN, &row);
+    row.bar = bar;
+
+    // Line 3: reset caption
+    row.reset = mk_lbl(r, "", &lv_font_montserrat_14, kColHint);
+    lv_obj_align(row.reset, LV_ALIGN_TOP_LEFT, 0, kBarY + kSegH - kRowIn);
+}
+
+void renderRow(int idx, const cc::WindowLimit& w) {
+    BarRow& row = d_rows[idx];
+    char buf[24];
+
+    lv_label_set_text(row.pct, pctOrNA(w, buf, sizeof buf));
+
+    int fill = 0;
+    uint32_t color = kColFill;
+    if (w.present) {
+        const float p = w.percent();
+        fill = (int)(p * kSegs / 100.f + 0.5f);
+        if (p > 0.f && fill < 1) fill = 1;  // any usage lights one segment
+        fill = fill > kSegs ? kSegs : fill;
+        color = p >= 90.f ? kColHot : p >= 70.f ? kColWarm : kColFill;
+    }
+    if (fill != row.fill || color != row.color) {  // repaint only on change
+        row.fill = (uint8_t)fill;
+        row.color = color;
+        lv_obj_invalidate(row.bar);
+    }
+
+    d_resetText(w, buf, sizeof buf);
+    lv_label_set_text(row.reset, buf);
+}
+
 void dashboard_refresh_cb(lv_timer_t* t) {
     (void)t;
     const cc::UsageSnapshot s = g_snap;
-    char buf[24];
 
-    // header: mode + plan + status color dot
+    // header: plan/login + age suffix, text colored by status
     lv_label_set_text_fmt(d_hdr, "%s  %s",
                           s.plan[0] ? s.plan : (s.accountPresent ? s.login : "-"),
                           g_ageCb ? g_ageCb() : "");
@@ -75,18 +224,9 @@ void dashboard_refresh_cb(lv_timer_t* t) {
     lv_obj_set_style_text_color(d_hdr,
         lv_color_hex(colMap[(uint8_t)s.status % 6]), 0);
 
-    pctOrNA(s.fiveHour, buf, sizeof buf);
-    lv_label_set_text(d_val5, s.fiveHour.present ? buf : "n/a");
-    lv_arc_set_value(d_arc5, s.fiveHour.present ? (int)s.fiveHour.percent() : 0);
-    char r[16];
-    d_resetText(s.fiveHour, r, sizeof r);
-    lv_label_set_text(d_r5, s.fiveHour.present && r[0] ? r : "");
-
-    pctOrNA(s.weekly, buf, sizeof buf);
-    lv_label_set_text(d_valw, s.weekly.present ? buf : "n/a");
-    lv_arc_set_value(d_arcw, s.weekly.present ? (int)s.weekly.percent() : 0);
-    d_resetText(s.weekly, r, sizeof r);
-    lv_label_set_text(d_rw, s.weekly.present && r[0] ? r : "");
+    renderRow(0, s.fiveHour);
+    renderRow(1, s.weekly);
+    renderRow(2, cc::monthlyWindow(s));
 
     if (s.creditsPresent) lv_label_set_text_fmt(d_bal, "$%.2f left", s.remainingCredits);
     else lv_label_set_text(d_bal, "n/a");
@@ -112,53 +252,24 @@ void buildDashboard() {
     g_dashScreen = nullptr;
 
     g_dashScreen = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(g_dashScreen, lv_color_hex(0x0b0e14), 0);
+    lv_obj_set_style_bg_color(g_dashScreen, lv_color_hex(kColScreen), 0);
     lv_obj_clear_flag(g_dashScreen, LV_OBJ_FLAG_SCROLLABLE);
 
-    d_hdr = mk_lbl(g_dashScreen, "...", &lv_font_montserrat_14, 0x9ca3af);
-    lv_obj_align(d_hdr, LV_ALIGN_TOP_LEFT, 8, 6);
+    d_hdr = mk_lbl(g_dashScreen, "...", &lv_font_montserrat_14, kColMuted);
+    lv_obj_align(d_hdr, LV_ALIGN_TOP_LEFT, 8, 4);
 
-    // Left card: 5-hour window
-    lv_obj_t* c1 = make_card(g_dashScreen, 6, 28, 150, 150);
-    lv_obj_t* t1 = mk_lbl(c1, "5-HOUR", &lv_font_montserrat_14, 0x8b96a5);
-    lv_obj_align(t1, LV_ALIGN_TOP_MID, 0, 0);
-    d_arc5 = lv_arc_create(c1);
-    lv_arc_set_range(d_arc5, 0, 100);
-    lv_obj_set_size(d_arc5, 110, 110);
-    lv_obj_align(d_arc5, LV_ALIGN_BOTTOM_MID, 0, -6);
-    lv_obj_set_style_arc_color(d_arc5, lv_color_hex(0x232b38), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(d_arc5, lv_color_hex(0x38bdf8), LV_PART_INDICATOR);
-    lv_obj_clear_flag(d_arc5, LV_OBJ_FLAG_CLICKABLE);
-    d_val5 = mk_lbl(c1, "-", &lv_font_montserrat_28, 0xe5e7eb);
-    lv_obj_align(d_val5, LV_ALIGN_CENTER, 0, 12);
-    d_r5 = mk_lbl(c1, "", &lv_font_montserrat_14, 0x6b7280);
-    lv_obj_align(d_r5, LV_ALIGN_CENTER, 0, 36);
+    for (int i = 0; i < kRows; ++i) make_bar_row(g_dashScreen, i);
 
-    // Right card: weekly window
-    lv_obj_t* c2 = make_card(g_dashScreen, 164, 28, 150, 150);
-    lv_obj_t* t2 = mk_lbl(c2, "WEEKLY", &lv_font_montserrat_14, 0x8b96a5);
-    lv_obj_align(t2, LV_ALIGN_TOP_MID, 0, 0);
-    d_arcw = lv_arc_create(c2);
-    lv_arc_set_range(d_arcw, 0, 100);
-    lv_obj_set_size(d_arcw, 110, 110);
-    lv_obj_align(d_arcw, LV_ALIGN_BOTTOM_MID, 0, -6);
-    lv_obj_set_style_arc_color(d_arcw, lv_color_hex(0x232b38), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(d_arcw, lv_color_hex(0xa78bfa), LV_PART_INDICATOR);
-    lv_obj_clear_flag(d_arcw, LV_OBJ_FLAG_CLICKABLE);
-    d_valw = mk_lbl(c2, "-", &lv_font_montserrat_28, 0xe5e7eb);
-    lv_obj_align(d_valw, LV_ALIGN_CENTER, 0, 12);
-    d_rw = mk_lbl(c2, "", &lv_font_montserrat_14, 0x6b7280);
-    lv_obj_align(d_rw, LV_ALIGN_CENTER, 0, 36);
-
-    // Bottom: balance + refresh
-    d_bal = mk_lbl(g_dashScreen, "n/a", &lv_font_montserrat_28, 0x22c55e);
-    lv_obj_align(d_bal, LV_ALIGN_BOTTOM_LEFT, 8, -8);
+    // Bottom strip: balance + sync (rows end at y=204)
+    d_bal = mk_lbl(g_dashScreen, "n/a", &lv_font_montserrat_28, kColOk);
+    lv_obj_align(d_bal, LV_ALIGN_BOTTOM_LEFT, 8, -4);
 
     lv_obj_t* btn = lv_btn_create(g_dashScreen);
-    lv_obj_set_size(btn, 90, 34);
-    lv_obj_align(btn, LV_ALIGN_BOTTOM_RIGHT, -8, -6);
-    lv_obj_set_style_bg_color(btn, lv_color_hex(0x233043), 0);
-    lv_obj_t* bl = mk_lbl(btn, LV_SYMBOL_REFRESH " Sync", &lv_font_montserrat_14, 0xe5e7eb);
+    lv_obj_set_size(btn, 90, 30);
+    lv_obj_align(btn, LV_ALIGN_BOTTOM_RIGHT, -8, -4);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(kColBtn), 0);
+    lv_obj_set_style_radius(btn, 15, 0);
+    lv_obj_t* bl = mk_lbl(btn, LV_SYMBOL_REFRESH " Sync", &lv_font_montserrat_14, kColPct);
     lv_obj_center(bl);
     lv_obj_add_event_cb(btn, refresh_btn_cb, LV_EVENT_CLICKED, nullptr);
 

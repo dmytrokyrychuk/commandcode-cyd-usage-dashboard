@@ -115,10 +115,11 @@ void runCycle() {
     else                   s.status = Status::Ok;
 
     publish(s);
-    Serial.printf("[cc] cycle: %s (acc=%d cr=%d sub=%d sum=%d 5h=%.0f%% wk=%.0f%% bal=%.2f)\n",
+    Serial.printf("[cc] cycle: %s (acc=%d cr=%d sub=%d sum=%d 5h=%.0f%% wk=%.0f%% mo=%.0f%% bal=%.2f)\n",
                   statusName(s.status), s.accountPresent, s.creditsPresent,
                   s.subPresent, s.summaryPresent,
-                  s.fiveHour.percent(), s.weekly.percent(), s.remainingCredits);
+                  s.fiveHour.percent(), s.weekly.percent(),
+                  monthlyWindow(s).percent(), s.remainingCredits);
 }
 
 void taskLoop(void*) {

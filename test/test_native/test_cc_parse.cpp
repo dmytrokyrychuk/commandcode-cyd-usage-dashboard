@@ -96,6 +96,74 @@ void test_subscription_full(void) {
     TEST_ASSERT_TRUE(s.subPresent);
     TEST_ASSERT_EQUAL_STRING("goat", s.plan);
     TEST_ASSERT_EQUAL_STRING("2026-09-01T00:00:00Z", s.periodEndIso);
+    // ISO "2026-09-01T00:00:00Z" -> 1788220800 (epoch form feeds the MONTHLY bar)
+    TEST_ASSERT_EQUAL_UINT32(1788220800, s.periodEndEpoch);
+}
+
+void test_subscription_numeric_period_end(void) {
+    // epoch seconds pass through; raw periodEndIso stays empty (string member
+    // only) so consumers keep distinguishing "captured text" from "derived"
+    UsageSnapshot s = fresh();
+    const char j[] =
+        "{\"data\":{\"planId\":\"goat\",\"currentPeriodEnd\":1788307200}}";
+    TEST_ASSERT_TRUE(parse::subscription(j, sizeof j - 1, s));
+    TEST_ASSERT_TRUE(s.subPresent);
+    TEST_ASSERT_EQUAL_STRING("goat", s.plan);
+    TEST_ASSERT_EQUAL_STRING("", s.periodEndIso);
+    TEST_ASSERT_EQUAL_UINT32(1788307200, s.periodEndEpoch);
+}
+
+void test_subscription_epoch_millis_period_end(void) {
+    // >= 1e12 => millis -> seconds (same rule as credits windowLimits.resetAt)
+    UsageSnapshot s = fresh();
+    const char j[] =
+        "{\"data\":{\"planId\":\"goat\",\"currentPeriodEnd\":1788220800000}}";
+    TEST_ASSERT_TRUE(parse::subscription(j, sizeof j - 1, s));
+    TEST_ASSERT_EQUAL_UINT32(1788220800, s.periodEndEpoch);
+}
+
+void test_subscription_garbage_period_end(void) {
+    // A non-ISO string keeps periodEndIso verbatim (reference parity: any
+    // string member counts as "present") but normalizes to epoch 0 = unknown,
+    // so the MONTHLY bar shows no reset chip instead of a wrong one.
+    UsageSnapshot s = fresh();
+    const char j[] = "{\"data\":{\"status\":\"active\",\"currentPeriodEnd\":\"soon\"}}";
+    TEST_ASSERT_TRUE(parse::subscription(j, sizeof j - 1, s));
+    TEST_ASSERT_EQUAL_STRING("soon", s.periodEndIso);
+    TEST_ASSERT_EQUAL_UINT32(0, s.periodEndEpoch);
+    TEST_ASSERT_EQUAL_STRING("", s.plan);
+
+    // Date-only ISO is parseable by the lenient sscanf path -> real epoch
+    s = fresh();
+    const char j2[] = "{\"data\":{\"planId\":\"goat\",\"currentPeriodEnd\":\"2026-09-01\"}}";
+    TEST_ASSERT_TRUE(parse::subscription(j2, sizeof j2 - 1, s));
+    TEST_ASSERT_EQUAL_UINT32(1788220800, s.periodEndEpoch);
+    TEST_ASSERT_EQUAL_STRING("2026-09-01", s.periodEndIso);  // raw text kept
+}
+
+void test_monthly_window_derivation(void) {
+    UsageSnapshot s = fresh();
+    // No summary/credits yet -> absent, and percent() must be 0, never fake
+    TEST_ASSERT_FALSE(monthlyWindow(s).present);
+
+    const std::string cr = fixture("credits_full.json");
+    const std::string su = fixture("summary_alt_tokens.json");
+    const std::string sub = fixture("sub_full.json");
+    TEST_ASSERT_TRUE(parse::credits(cr.c_str(), cr.size(), s));
+    TEST_ASSERT_TRUE(parse::summary(su.c_str(), su.size(), s));
+    WindowLimit m = monthlyWindow(s);
+    TEST_ASSERT_TRUE(m.present);
+    // totalCost 4.21 / remainingCredits 75.99 -> ~5.5 %
+    TEST_ASSERT_FLOAT_WITHIN(0.1, 4.21f / 75.99f * 100.f, m.percent());
+    TEST_ASSERT_EQUAL_UINT32(0, m.resetAtEpoch);  // no subscription parsed yet
+
+    TEST_ASSERT_TRUE(parse::subscription(sub.c_str(), sub.size(), s));
+    m = monthlyWindow(s);
+    TEST_ASSERT_EQUAL_UINT32(1788220800, m.resetAtEpoch);
+
+    // zero allowance -> absent (not a divide-by-zero "0 %" bar)
+    s.remainingCredits = 0.f;
+    TEST_ASSERT_FALSE(monthlyWindow(s).present);
 }
 
 void test_subscription_no_identifiers(void) {
@@ -132,6 +200,10 @@ int main(int, char**) {
     RUN_TEST(test_credits_missing_all_sources);
     RUN_TEST(test_credits_wrong_types);
     RUN_TEST(test_subscription_full);
+    RUN_TEST(test_subscription_numeric_period_end);
+    RUN_TEST(test_subscription_epoch_millis_period_end);
+    RUN_TEST(test_subscription_garbage_period_end);
+    RUN_TEST(test_monthly_window_derivation);
     RUN_TEST(test_subscription_no_identifiers);
     RUN_TEST(test_summary_alt_tokens_key);
     RUN_TEST(test_not_json);

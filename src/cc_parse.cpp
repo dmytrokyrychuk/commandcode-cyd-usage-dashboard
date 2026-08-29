@@ -10,6 +10,9 @@
  *    ISO-8601; unparseable -> 0/unknown
  *  - subscription lives under .data; summary needs totalCost AND totalCount;
  *    tokens may be under totalTokens or tokens
+ *  - subscriptions.currentPeriodEnd is kept twice: the raw string as
+ *    periodEndIso (asserted by tests + shown by the provisioning UI) and a
+ *    normalized epoch-seconds periodEndEpoch (feeds the derived MONTHLY bar)
  */
 #include "cc_schema.h"
 
@@ -144,8 +147,10 @@ bool subscription(const char* json, size_t len, UsageSnapshot& s) {
     if (d.isNull()) return false;
     const char* plan = strOf(d["planId"]);
     copyStr(plan, s.plan);
-    copyStr(strOf(d["currentPeriodEnd"]), s.periodEndIso);
-    if (!plan && s.periodEndIso[0] == '\0') return false;
+    const JsonVariantConst end = d["currentPeriodEnd"];
+    copyStr(strOf(end), s.periodEndIso);       // raw string only (see cc_schema.h)
+    s.periodEndEpoch = normalizeResetAt(end);  // epoch s/ms or ISO-8601 -> 0 if junk
+    if (!plan && s.periodEndIso[0] == '\0' && !s.periodEndEpoch) return false;
     s.subPresent = true;
     return true;
 }
