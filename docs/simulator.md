@@ -1,0 +1,84 @@
+# LVGL PC simulator — architecture & notes
+
+Renders the CYD dashboard screen on a dev machine (no hardware). One binary:
+`sim/build/ccyd_sim` — a 320x240 SDL2 window driven by the *same* LVGL widget
+code the ESP32 panel runs.
+
+## How it stays honest
+
+```
+test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
+                          └──> cc::UsageSnapshot
+                                 └──> ui::setDashboardData()   (injection API,
+                                      src/ui/dashboard.cpp     src/ui/dashboard.h)
+                                          └──> LVGL 8.3.11 widgets
+                                                 └──> flush: RGB565 -> ARGB8888
+                                                      -> SDL texture + /tmp .bmp
+```
+
+- **Shared screen module.** `src/ui/dashboard.cpp` was extracted verbatim from
+  `src/ui/display.cpp` (commit 53aeecb). Firmware and sim compile the same
+  file; only the data wiring differs — the firmware supplies `cc::latest()`,
+  `net::modeName()` and `cc::requestRefresh` through the three setters in
+  `dashboard.h`; the sim supplies fixture snapshots. Arduino headers are
+  banned from `dashboard.{h,cpp}` — that's what makes it host-compilable.
+- **Real parser path.** The sim parses fixtures with `cc_parse.cpp` +
+  ArduinoJson v7, i.e. the exact firmware data path. A renamed schema field
+  that the fixtures still contain will render wrong in the sim *and* in the
+  native unit tests — by design.
+- **Pixel assertions.** `tools/sim_check.py` reads the 24-bit BMP with stdlib
+  only and asserts card/screen colors plus arc indicator-pixel counts
+  (cyan=5-HOUR 0x38bdf8, violet=WEEKLY 0xa78bfa). The dashboard has no entry
+  animation, so renders are deterministic per scenario.
+
+## Dependency version policy (do not drift)
+
+| Dep | Version | Rule |
+|---|---|---|
+| LVGL (sim) | 8.3.11 | **Pinned to the firmware's `.pio/libdeps/cyd/lvgl` tree**, copied by `sim/prepare.sh`. Never bump the sim ahead of the firmware; LVGL 9.x is API-incompatible (different tick, display/color_depth model) and would fork the UI code. |
+| ArduinoJson | v7 (same resolved copy) | Vendored from `.pio/libdeps/native/ArduinoJson` by prepare.sh. |
+| SDL2 | distro (noble: 2.30.0) | Video/events/render only. |
+| lv_drivers | **not used** | Deliberately dropped: its own version pinning vs LVGL minor is a drift hazard, and the ~60-line custom SDL driver in `sim_main.cpp` is simpler + doubles as the screenshot source. Fallback if the custom driver ever misbehaves: vendor `lv_drivers@release/v8.3`. |
+
+## LVGL 8.3 API notes that bit us / would bite next time
+
+- 8.3 has **no** `lv_tick_set_cb()` and **no** `disp_drv.color_depth` — both
+  are LVGL 9. The sim uses `lv_tick_inc(delta)` from `SDL_GetTicks()` and
+  flushes RGB565 (as the panel does), converting to ARGB8888 itself.
+- `sim/lv_conf.h` is **generated** from the root `lv_conf.h` by prepare.sh
+  with two asserted patches: `LV_TICK_CUSTOM 0` (Arduino `millis()`),
+  `LV_MEM_SIZE 256K` (host can be generous). Anchors assert, so firmware
+  lv_conf edits fail loudly instead of silently desyncing.
+- **LV_SPRINTF_USE_FLOAT** must be 1: `lv_label_set_text_fmt("$%.2f left")`
+  silently renders `$f left` with LVGL's tiny printf when float support is
+  off. The sim's screenshot caught this (fixed firmware-wide in 612407c).
+- Built-in Montserrat fonts are ASCII-only: `·` (U+00B7) renders as a tofu
+  box; header separators use `-`.
+
+## Simulator quirks
+
+- `credits_full.json`'s fiveHour `resetAt` (1786800000 = 2026-08-15) is a
+  *captured* timestamp that ages out. `buildSnapshot()` re-pins both window
+  countdowns relative to sim `now` instead of editing the shared fixture
+  (native parser tests assert its literal values).
+- Degraded scenario (`--scenario degraded`): whoami + empty credits ->
+  "n/a" values; the balance label is created green and stays green even for
+  "n/a" text (pre-existing cosmetic quirk in `dashboard_refresh_cb`; the
+  checker documents it).
+- Screenshots are true 24-bit BMPs; write to `*.bmp`. (Convert with
+  `magick`/GIMP if needed — the stdlib reader in sim_check.py handles them.)
+
+## Flags
+
+    --scenario degraded   partial-data scenario (all windows n/a)
+    --frames N            exit after N composited frames (headless proof)
+    --screenshot out.bmp  write the last framebuffer as BMP
+    --data DIR            fixture dir (default: sim/data, refreshed by prepare.sh)
+
+## Commands
+
+    ./sim/prepare.sh && ./sim/build.sh
+    ./sim/build/ccyd_sim                                   # interactive
+    ./sim/build/ccyd_sim --frames 60 --screenshot /tmp/d.bmp
+    python3 tools/sim_check.py /tmp/d.bmp                  # exit 0 = rendered
+    python3 tools/sim_check.py /tmp/d_na.bmp --degraded

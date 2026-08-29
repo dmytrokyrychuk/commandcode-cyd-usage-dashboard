@@ -20,6 +20,24 @@ pio run -e cyd -t upload
 pio device monitor
 ```
 
+## PC simulator (no hardware)
+
+```sh
+sudo apt-get install -y cmake libsdl2-dev        # once
+pio run -e cyd                                   # once (populates .pio/libdeps)
+./sim/prepare.sh && ./sim/build.sh
+./sim/build/ccyd_sim                             # 320x240 SDL window (WSLg / X11)
+./sim/build/ccyd_sim --scenario degraded
+./sim/build/ccyd_sim --frames 60 --screenshot /tmp/d.bmp
+python3 tools/sim_check.py /tmp/d.bmp            # pixel assertions; exit 0 = rendered
+```
+
+The sim renders `src/ui/dashboard.cpp` — the same code the panel runs — with
+`test/fixtures` JSON parsed by the real `cc_parse.cpp` path, so schema drift
+breaks it loudly. LVGL is version-pinned to the firmware's 8.3.11 tree;
+`sim/prepare.sh` vendors it and generates `sim/lv_conf.h` from the firmware
+config. See `docs/simulator.md`.
+
 ## Hardware notes
 
 - 2.4 GHz WiFi only (ESP32 limitation).
