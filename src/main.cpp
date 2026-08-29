@@ -7,15 +7,17 @@
  */
 #include <Arduino.h>
 
+#include "cc_client.h"
 #include "config.h"
 #include "net.h"
 #include "ui/display.h"
+#include "web.h"
 
 void setup() {
     Serial.begin(115200);
     delay(200);  // let the USB serial bridge settle
     Serial.println();
-    Serial.println("=== CommandCode CYD dashboard — Phase 2 ===");
+    Serial.println("=== CommandCode CYD dashboard ===");
 
     const bool provisioned = config::load(config::current());
     Serial.printf("[cfg] %s token=%s\n", provisioned ? "provisioned" : "UNPROVISIONED",
@@ -26,16 +28,16 @@ void setup() {
     ui::showProvisioningScreen();  // dashboard screens arrive in phase 5
 
     net::begin();
+    web::begin();
+    cc::begin();
 
-    // === Phase 3 hook: web ===
-    // web::start();            // ESPAsyncWebServer provisioning portal
-
-    // === Phase 5 hook: CommandCode client ===
-    // cc::startClientTask();   // fetch usage, drive the arc + gauges
+    // === Phase 5 hook: dashboard screens ===
+    // ui::showDashboard();
 }
 
 void loop() {
     net::poll();
+    web::poll();
     ui::tick();
     delay(2);
 }

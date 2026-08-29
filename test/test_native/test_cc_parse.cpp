@@ -1,0 +1,139 @@
+/**
+ * test_cc_parse.cpp — native (host) Unity tests for the CommandCode schema
+ * parser against captured JSON fixtures.
+ *
+ * Run: pio test -e native
+ * These tests are the early-warning system for upstream schema drift: when
+ * CommandCode renames a field, the fixtures + this file get updated together.
+ */
+#include <unity.h>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include "cc_schema.h"
+
+using namespace cc;
+
+static std::string fixture(const char* name) {
+    std::ifstream f(std::string("test/fixtures/") + name);
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+// Load fixture into a temp string; `j`/`len` alias it for the test body.
+#define FIXTURE_JSON(path)              \
+    const std::string raw = fixture(path); \
+    const char* j = raw.c_str();        \
+    const size_t len = raw.size()
+
+static UsageSnapshot fresh() { return UsageSnapshot{}; }
+
+void test_whoami_full(void) {
+    FIXTURE_JSON("whoami_full.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_TRUE(parse::whoami(j, len, s));
+    TEST_ASSERT_TRUE(s.accountPresent);
+    TEST_ASSERT_EQUAL_STRING("acme-labs", s.login);
+    TEST_ASSERT_EQUAL_STRING("org_9f8e7d", s.orgId);
+    TEST_ASSERT_EQUAL_STRING("workstation", s.keyName);
+}
+
+void test_whoami_user_only(void) {
+    FIXTURE_JSON("whoami_user_only.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_TRUE(parse::whoami(j, len, s));
+    TEST_ASSERT_EQUAL_STRING("solo-dmytro", s.login);
+    TEST_ASSERT_EQUAL_STRING("laptop key", s.keyName);
+    TEST_ASSERT_EQUAL_STRING("", s.orgId);
+}
+
+void test_credits_full(void) {
+    FIXTURE_JSON("credits_full.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_TRUE(parse::credits(j, len, s));
+    TEST_ASSERT_TRUE(s.creditsPresent);
+    TEST_ASSERT_FLOAT_WITHIN(0.01, 75.99, s.remainingCredits);
+    TEST_ASSERT_TRUE(s.fiveHour.present);
+    TEST_ASSERT_FLOAT_WITHIN(0.1, 25.0, s.fiveHour.percent());
+    TEST_ASSERT_EQUAL_UINT32(1786800000, s.fiveHour.resetAtEpoch);
+    TEST_ASSERT_TRUE(s.weekly.present);
+    // ISO "2026-09-02T00:00:00Z" -> 1788307200
+    TEST_ASSERT_EQUAL_UINT32(1788307200, s.weekly.resetAtEpoch);
+}
+
+void test_credits_epoch_millis_and_zero_sentinel(void) {
+    FIXTURE_JSON("credits_epochmillis.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_TRUE(parse::credits(j, len, s));
+    // fiveHour used==0 && cap==0 => skipped, not 100%/0%
+    TEST_ASSERT_FALSE(s.fiveHour.present);
+    // weekly resetAt 1786800000000 (ms) => seconds
+    TEST_ASSERT_TRUE(s.weekly.present);
+    TEST_ASSERT_EQUAL_UINT32(1786800000, s.weekly.resetAtEpoch);
+    TEST_ASSERT_FLOAT_WITHIN(0.01, 10.0, s.remainingCredits);
+}
+
+void test_credits_missing_all_sources(void) {
+    FIXTURE_JSON("credits_empty.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_FALSE(parse::credits(j, len, s));
+    TEST_ASSERT_FALSE(s.creditsPresent);  // section absent != zero
+}
+
+void test_credits_wrong_types(void) {
+    FIXTURE_JSON("credits_types_wrong.json");
+    UsageSnapshot s = fresh();
+    // monthlyCredits is a string, windows invalid -> whole section rejected
+    TEST_ASSERT_FALSE(parse::credits(j, len, s));
+}
+
+void test_subscription_full(void) {
+    FIXTURE_JSON("sub_full.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_TRUE(parse::subscription(j, len, s));
+    TEST_ASSERT_TRUE(s.subPresent);
+    TEST_ASSERT_EQUAL_STRING("goat", s.plan);
+    TEST_ASSERT_EQUAL_STRING("2026-09-01T00:00:00Z", s.periodEndIso);
+}
+
+void test_subscription_no_identifiers(void) {
+    FIXTURE_JSON("sub_no_plan.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_FALSE(parse::subscription(j, len, s));
+}
+
+void test_summary_alt_tokens_key(void) {
+    FIXTURE_JSON("summary_alt_tokens.json");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_TRUE(parse::summary(j, len, s));
+    TEST_ASSERT_TRUE(s.summaryPresent);
+    TEST_ASSERT_FLOAT_WITHIN(0.01, 4.21, s.totalCost);
+    TEST_ASSERT_EQUAL_UINT32(873, s.totalCount);
+    TEST_ASSERT_TRUE(s.hasTokens);
+    TEST_ASSERT_EQUAL_UINT32(1234567, s.totalTokens);
+}
+
+void test_not_json(void) {
+    FIXTURE_JSON("not_json.html");
+    UsageSnapshot s = fresh();
+    TEST_ASSERT_FALSE(parse::whoami(j, len, s));
+    TEST_ASSERT_FALSE(parse::credits(j, len, s));
+    TEST_ASSERT_FALSE(parse::summary(j, len, s));
+}
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_whoami_full);
+    RUN_TEST(test_whoami_user_only);
+    RUN_TEST(test_credits_full);
+    RUN_TEST(test_credits_epoch_millis_and_zero_sentinel);
+    RUN_TEST(test_credits_missing_all_sources);
+    RUN_TEST(test_credits_wrong_types);
+    RUN_TEST(test_subscription_full);
+    RUN_TEST(test_subscription_no_identifiers);
+    RUN_TEST(test_summary_alt_tokens_key);
+    RUN_TEST(test_not_json);
+    return UNITY_END();
+}

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CommandCode CYD Setup</title>
+<style>
+:root{--bg:#0b0e14;--card:#151a23;--line:#232b38;--txt:#e5e7eb;--mut:#8b96a5;
+--acc:#38bdf8;--ok:#22c55e;--warn:#fbbf24;--err:#ef4444}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);
+font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 14px 60px}
+h1{font-size:19px;margin:6px 0 2px}h1 small{color:var(--mut);font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+padding:16px;margin:14px 0}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--acc)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);
+background:#0e1219;color:var(--txt);font:inherit}
+button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:8px;
+background:var(--acc);color:#04222e;font-weight:600;font-size:15px;cursor:pointer}
+button.sec{background:#233043;color:var(--txt)}
+.msg{margin-top:10px;font-size:13px;min-height:18px}
+.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}
+.kv span:first-child{color:var(--mut)}
+footer{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+<h1>CommandCode CYD <small>setup</small></h1>
+
+<section class="card" id="st">
+<h2>Status</h2>
+<div class="kv"><span>Mode</span><b id="s-mode">…</b></div>
+<div class="kv"><span>IP</span><b id="s-ip">…</b></div>
+<div class="kv"><span>WiFi</span><b id="s-wifi">…</b></div>
+<div class="kv"><span>API token</span><b id="s-tok">…</b></div>
+<div class="kv"><span>Last sync</span><b id="s-sync">…</b></div>
+</section>
+
+<section class="card">
+<h2>WiFi</h2>
+<label for="ssid">Network</label>
+<select id="ssid"><option value="">— type a name —</option></select>
+<input id="ssidText" placeholder="or enter SSID manually" autocomplete="off">
+<label for="pass">Password</label>
+<input id="pass" type="password" placeholder="leave empty for open network" autocomplete="off">
+<button id="btnWifi">Save WiFi</button>
+<div class="msg" id="mWifi"></div>
+</section>
+
+<section class="card">
+<h2>CommandCode</h2>
+<label for="tok">API token <small id="tokHint"></small></label>
+<input id="tok" type="password" placeholder="user_…" autocomplete="off">
+<label for="ref">Refresh interval (seconds, min 15)</label>
+<input id="ref" type="number" min="15" max="3600" value="60">
+<button id="btnTok">Save token</button>
+<button class="sec" id="btnTest">Test token now</button>
+<div class="msg" id="mTok"></div>
+</section>
+
+<section class="card">
+<h2>Device</h2>
+<label for="wu">Config-UI username (new one)</label>
+<input id="wu" autocomplete="off">
+<label for="wp">Config-UI password (new one)</label>
+<input id="wp" type="password" autocomplete="new-password">
+<button class="sec" id="btnAuth">Set admin credentials</button>
+<button class="sec" id="btnReboot">Reboot</button>
+<div class="msg" id="mDev"></div>
+</section>
+
+<footer>CommandCode CYD dashboard · unofficial</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const set=(id,t,cls)=>{const e=$(id);e.textContent=t;e.className='msg '+(cls||'')};
+async function refresh(){
+  try{
+    const r=await fetch('/api/state',{cache:'no-store'});
+    if(!r.ok)return;const j=await r.json();
+    $('s-mode').textContent=j.mode;$('s-ip').textContent=j.ip;
+    $('s-wifi').textContent=j.ssid?`${j.ssid} (${j.rssi} dBm)`:'—';
+    $('s-tok').textContent=j.token||'not set';
+    $('s-sync').textContent=j.last_sync||'never';
+    $('tokHint').textContent=j.token?`saved: ${j.token}`:'';
+    $('ref').value=j.refresh||60;
+  }catch(e){}
+}
+async function scan(){
+  set('mWifi','scanning networks…','');
+  try{
+    const j=await(await fetch('/api/scan')).json();
+    const sel=$('ssid');sel.innerHTML='<option value="">— type a name —</option>';
+    (j.networks||[]).forEach(n=>{const o=document.createElement('option');
+      o.value=n.ssid;o.textContent=`${n.ssid} (${n.rssi})${n.secure?'':' 🔓'}`;
+      sel.appendChild(o)});
+    set('mWifi','');
+  }catch(e){set('mWifi','scan failed','err')}
+}
+async function post(url,body,msgId){
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){set(msgId,j.message||'saved ✓','ok');return true}
+    set(msgId,j.error||('HTTP '+r.status),'err');
+  }catch(e){set(msgId,'network error','err')}
+  return false;
+}
+$('btnWifi').onclick=async()=>{
+  const ssid=$('ssid').value||$('ssidText').value;
+  if(!ssid)return set('mWifi','pick or type an SSID','err');
+  if(await post('/api/wifi',{ssid,pass:$('pass').value},'mWifi'))
+    set('mWifi','saved — device reconnecting, reload this page in ~20 s','ok');
+};
+$('btnTok').onclick=()=>{const t=$('tok').value.trim();
+  if(!t)return set('mTok','paste a token first','err');
+  post('/api/token',{token:t,refresh:+$('ref').value||60},'mTok').then(ok=>{if(ok)$('tok').value=''})};
+$('btnTest').onclick=()=>post('/api/test',{token:$('tok').value.trim()},'mTok');
+$('btnAuth').onclick=async()=>{
+  const u=$('wu').value.trim(),p=$('wp').value;
+  if(!u||p.length<8)return set('mDev','user + 8+ char password required','err');
+  if(await post('/api/auth',{user:u,pass:p},'mDev')){
+    set('mDev','set — future changes need Basic Auth (enter these creds when prompted)','warn');
+    $('wu').value='';$('wp').value=''}};
+$('btnReboot').onclick=()=>{if(confirm('Reboot the device?'))post('/api/reboot',{},'mDev')};
+$('ssid').onchange=()=>$('ssidText').value='';
+scan();refresh();setInterval(refresh,5000);
+</script>
+</body>
+</html>

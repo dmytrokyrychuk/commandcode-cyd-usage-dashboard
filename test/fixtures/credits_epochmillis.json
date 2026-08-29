@@ -1,0 +1,7 @@
+{
+  "credits": { "monthlyCredits": 10 },
+  "windowLimits": {
+    "fiveHour": { "used": 0, "cap": 0 },
+    "weekly":   { "used": 30, "cap": 100, "resetAt": 1786800000000 }
+  }
+}

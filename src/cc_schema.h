@@ -1,0 +1,84 @@
+/**
+ * cc_schema.h — CommandCode usage data model + defensive parsers.
+ *
+ * Endpoints (unofficial, same as `cmd` CLI /usage):
+ *   GET /alpha/whoami                     (account; orgId feeds the rest)
+ *   GET /alpha/billing/credits?orgId=     (balance + 5h/weekly windows)
+ *   GET /alpha/billing/subscriptions?orgId=
+ *   GET /alpha/usage/summary?orgId=&since=
+ *
+ * Parsing rules mirror the community reference implementation: every field
+ * is validated (finite, >= 0) and every section tracks its own presence —
+ * an unavailable section must render "n/a", never a fake zero.
+ *
+ * No Arduino includes here on purpose: cc_parse.cpp is unit-tested in the
+ * native PlatformIO env against captured JSON fixtures.
+ */
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace cc {
+
+struct WindowLimit {
+    float used = 0;
+    float cap = 0;
+    uint32_t resetAtEpoch = 0;  // 0 = unknown
+    bool present = false;
+
+    // 0..100; 0 when cap missing (render n/a instead)
+    float percent() const { return (present && cap > 0.f) ? used / cap * 100.f : 0.f; }
+};
+
+enum class Status : uint8_t {
+    Ok,            // >=1 section parsed, no auth error
+    Partial,       // sections missing but something rendered
+    AuthInvalid,   // 401/403 anywhere -> token dead
+    Unreachable,   // DNS/TLS/TCP failed
+    Timeout,       // overall budget exceeded
+    ParseFail,     // HTTP 200 but nothing recognized
+};
+
+struct UsageSnapshot {
+    // account (/alpha/whoami)
+    bool accountPresent = false;
+    char login[40] = {0};
+    char orgId[40] = {0};
+    char keyName[32] = {0};
+
+    // credits (/alpha/billing/credits)
+    bool creditsPresent = false;
+    float monthlyCredits = 0, purchasedCredits = 0, freeCredits = 0, remainingCredits = 0;
+    WindowLimit fiveHour, weekly;
+
+    // subscription (/alpha/billing/subscriptions)
+    bool subPresent = false;
+    char plan[24] = {0};
+    char periodEndIso[28] = {0};
+
+    // usage summary (/alpha/usage/summary)
+    bool summaryPresent = false;
+    float totalCost = 0;
+    uint32_t totalCount = 0;
+    uint32_t totalTokens = 0;
+    bool hasTokens = false;
+
+    uint32_t fetchedAtEpoch = 0;  // 0 = never synced
+    Status status = Status::ParseFail;
+};
+
+namespace parse {
+
+// Each returns true when at least one meaningful value landed in `snap`.
+// `json` is the raw HTTP body. Never throws; malformed input => false.
+bool whoami(const char* json, size_t len, UsageSnapshot& snap);
+bool credits(const char* json, size_t len, UsageSnapshot& snap);
+bool subscription(const char* json, size_t len, UsageSnapshot& snap);
+bool summary(const char* json, size_t len, UsageSnapshot& snap);
+
+}  // namespace parse
+
+const char* statusName(Status s);
+
+}  // namespace cc
