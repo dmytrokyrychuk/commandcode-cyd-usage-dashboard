@@ -7,22 +7,27 @@
  */
 #include <Arduino.h>
 
+#include "config.h"
+#include "net.h"
 #include "ui/display.h"
 
 void setup() {
     Serial.begin(115200);
     delay(200);  // let the USB serial bridge settle
     Serial.println();
-    Serial.println("=== CommandCode CYD dashboard — Phase 1 ===");
+    Serial.println("=== CommandCode CYD dashboard — Phase 2 ===");
+
+    const bool provisioned = config::load(config::current());
+    Serial.printf("[cfg] %s token=%s\n", provisioned ? "provisioned" : "UNPROVISIONED",
+                  config::tokenFingerprint().c_str());
 
     ui::init();
-    ui::showDemoScreen();
+    ui::setBacklight(config::current().backlight);
+    ui::showProvisioningScreen();  // dashboard screens arrive in phase 5
 
-    // === Phase 2 hook: config ===
-    // config::load();          // NVS/prefs: WiFi creds, API endpoint, brightness
+    net::begin();
 
-    // === Phase 3 hook: networking ===
-    // net::connect();          // WiFi station + fallback softAP 'CYD-Setup'
+    // === Phase 3 hook: web ===
     // web::start();            // ESPAsyncWebServer provisioning portal
 
     // === Phase 5 hook: CommandCode client ===
@@ -30,6 +35,7 @@ void setup() {
 }
 
 void loop() {
+    net::poll();
     ui::tick();
     delay(2);
 }

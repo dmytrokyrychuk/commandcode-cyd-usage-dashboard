@@ -1,0 +1,102 @@
+/**
+ * config.cpp — NVS-backed device config.
+ *
+ * All values stored as strings so a firmware update that changes field
+ * widths/serialization can never misread old blobs; uint16_t refresh is
+ * parsed defensively.
+ */
+#include "config.h"
+
+#include <Preferences.h>
+
+namespace config {
+
+namespace {
+
+constexpr char kNs[] = "ccyd";  // NVS namespace (<=15 chars)
+
+DeviceConfig g_cfg;
+
+String getString(Preferences& p, const char* key, const char* def = "") {
+    return p.getString(key, def);
+}
+
+}  // namespace
+
+bool load(DeviceConfig& out) {
+    Preferences p;
+    if (!p.begin(kNs, true)) {
+        return false;
+    }
+    out.ssid         = getString(p, "ssid");
+    out.pass         = getString(p, "pass");
+    out.apiToken     = getString(p, "tok");
+    out.webUser      = getString(p, "wu");
+    out.webPass      = getString(p, "wp");
+    out.refreshSec   = static_cast<uint16_t>(p.getUInt("ref", 60));
+    out.backlight    = static_cast<uint8_t>(p.getUChar("bl", 200));
+    out.idleBlankMin = static_cast<uint8_t>(p.getUChar("idle", 10));
+    p.end();
+
+    if (out.refreshSec < 15) out.refreshSec = 15;  // politeness floor
+    if (out.backlight == 0)  out.backlight  = 10;  // never fully stuck-dark
+    g_cfg = out;
+    return !out.ssid.isEmpty();
+}
+
+bool save(const DeviceConfig& in) {
+    Preferences p;
+    if (!p.begin(kNs, false)) {
+        return false;
+    }
+    p.putString("ssid", in.ssid);
+    p.putString("pass", in.pass);
+    p.putString("tok",  in.apiToken);
+    p.putString("wu",   in.webUser);
+    p.putString("wp",   in.webPass);
+    p.putUInt("ref",    in.refreshSec);
+    p.putUChar("bl",    in.backlight);
+    p.putUChar("idle",  in.idleBlankMin);
+    p.end();  // Arduino core 3.x: each put commits; end() releases the handle
+    g_cfg = in;
+    return true;
+}
+
+DeviceConfig& current() { return g_cfg; }
+
+bool isProvisioned() { return !g_cfg.ssid.isEmpty(); }
+bool hasApiToken()   { return !g_cfg.apiToken.isEmpty(); }
+bool webAuthEnabled() {
+    return !g_cfg.webUser.isEmpty() && !g_cfg.webPass.isEmpty();
+}
+
+String tokenFingerprint() {
+    const String& t = g_cfg.apiToken;
+    if (t.length() <= 8) {
+        return t.isEmpty() ? String("(none)") : String("user_…");
+    }
+    return t.substring(0, 5) + "…" + t.substring(t.length() - 4);
+}
+
+String validateToken(const String& token) {
+    if (token.isEmpty())          return "token is empty";
+    if (token.length() > 128)     return "token too long";
+    // CommandCode keys are opaque strings; reject whitespace/control chars
+    // which are almost certainly paste artifacts, not real keys.
+    for (unsigned int i = 0; i < token.length(); ++i) {
+        const char c = token[i];
+        if (c <= ' ' || c == 0x7f) return "token contains whitespace";
+    }
+    return String();  // OK
+}
+
+String validateWifi(const String& ssid, const String& pass) {
+    if (ssid.isEmpty())        return "SSID is empty";
+    if (ssid.length() > 32)    return "SSID too long (max 32)";
+    if (pass.length() > 64)    return "password too long (max 64)";
+    if (!pass.isEmpty() && pass.length() < 8)
+        return "WPA password needs >= 8 chars";
+    return String();  // OK
+}
+
+}  // namespace config

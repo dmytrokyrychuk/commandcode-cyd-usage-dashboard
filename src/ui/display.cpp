@@ -13,6 +13,8 @@
 
 #include <lvgl.h>
 
+#include <esp_heap_caps.h>
+
 CydDisplay gfx;
 
 namespace ui {
@@ -26,8 +28,11 @@ constexpr uint16_t HOR_RES = 320;
 constexpr uint16_t VER_RES = 240;
 constexpr uint16_t BUF_LINES = 40;               // 320x40 px strips
 
-lv_color_t buf1[HOR_RES * BUF_LINES];
-lv_color_t buf2[HOR_RES * BUF_LINES];
+// Heap-allocated (DMA-capable) so the strips don't land in .bss: the ESP32
+// WiFi + LVGL + async-web stack cannot fit two 25 KB static buffers in DRAM.
+constexpr int32_t BUF_PX = HOR_RES * BUF_LINES;
+lv_color_t *buf1 = nullptr;
+lv_color_t *buf2 = nullptr;
 lv_disp_draw_buf_t draw_buf;
 lv_disp_drv_t disp_drv;
 lv_indev_drv_t indev_drv;
@@ -40,8 +45,8 @@ void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
 
     gfx.startWrite();
     gfx.setAddrWindow(area->x1, area->y1, w, h);
-    // pushColors() = writePixels with the panel's byte-order handling baked in.
-    gfx.pushColors(reinterpret_cast<uint16_t *>(color_p), w * h);
+    // pushPixels() = writePixels with the panel's byte-order handling baked in.
+    gfx.pushPixels(reinterpret_cast<uint16_t *>(color_p), w * h);
     gfx.endWrite();
 
     lv_disp_flush_ready(drv);
@@ -197,7 +202,13 @@ void init() {
 
     lv_init();
 
-    lv_disp_draw_buf_init(&draw_buf, buf1, buf2, HOR_RES * BUF_LINES);
+    buf1 = static_cast<lv_color_t *>(heap_caps_malloc(BUF_PX * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+    buf2 = static_cast<lv_color_t *>(heap_caps_malloc(BUF_PX * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+    if (!buf1 || !buf2) {
+        Serial.println("[ui] FATAL: no DMA draw buffer");
+        return;
+    }
+    lv_disp_draw_buf_init(&draw_buf, buf1, buf2, BUF_PX);
 
     lv_disp_drv_init(&disp_drv);
     disp_drv.hor_res = HOR_RES;
