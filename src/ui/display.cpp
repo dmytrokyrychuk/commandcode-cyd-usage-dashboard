@@ -50,8 +50,14 @@ void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
 
     gfx.startWrite();
     gfx.setAddrWindow(area->x1, area->y1, w, h);
-    // pushPixels() = writePixels with the panel's byte-order handling baked in.
-    gfx.pushPixels(reinterpret_cast<uint16_t *>(color_p), w * h);
+    // swap=true: ESP32 sends the buffer as memory-order bytes (low byte of
+    // each little-endian lv_color_t first) but ILI9341 latches the HIGH byte
+    // first, so without this every non-symmetric color arrives byteswapped.
+    // Photo-verified symptom of the unswapped pairing: white->green(58,190,58),
+    // gray 0x232b38->bright green, navy 0x233043->red, card 0x151a23->pink.
+    // (LV_COLOR_16_SWAP stays 0: the PC sim shares lv_conf.h and reads the
+    //  buffer natively — swapping belongs at the hardware flush, not config.)
+    gfx.pushPixels(reinterpret_cast<uint16_t *>(color_p), w * h, true);
     gfx.endWrite();
 
     lv_disp_flush_ready(drv);
