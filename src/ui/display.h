@@ -36,7 +36,7 @@ void showProvisioningScreen();
 /** Same layout with a demo status line (what main.cpp shows at boot). */
 void showDemoScreen();
 
-/** Usage dashboard: segmented 5h/weekly/monthly bars, balance, sync button (phase 5). */
+/** Usage dashboard: swipeable 2-page screen (bars+balance | WiFi info+Sync). */
 void showDashboard();
 
 /** millis() of the last touch press (0 = none yet) — idle blanking input. */
