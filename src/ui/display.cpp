@@ -163,7 +163,7 @@ void build_screen(ScreenMode mode) {
     // Clock label (epoch-relative millis until Phase 3 syncs the RTC)
     lv_obj_t *clock = make_label(s_screen, "00:00:00", &lv_font_montserrat_28, 0x9ca3af, 78);
     lv_obj_align(clock, LV_ALIGN_RIGHT_MID, -20, 8);
-    lv_timer_create(clock_timer_cb, 1000, clock);
+    s_clock_timer = lv_timer_create(clock_timer_cb, 1000, clock);
 
     // Demo readout on the right half
     if (mode == ScreenMode::Demo) {
