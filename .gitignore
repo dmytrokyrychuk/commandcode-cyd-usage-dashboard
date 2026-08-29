@@ -1,0 +1,9 @@
+.pio/
+.pioenvs
+.piolibdeps
+logs/
+.vscode/
+.idea/
+CMakeListsCustom*
+*.pyc
+__pycache__/
