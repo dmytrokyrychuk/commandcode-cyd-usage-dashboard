@@ -153,16 +153,26 @@ void test_monthly_window_derivation(void) {
     TEST_ASSERT_TRUE(parse::summary(su.c_str(), su.size(), s));
     WindowLimit m = monthlyWindow(s);
     TEST_ASSERT_TRUE(m.present);
-    // totalCost 4.21 / remainingCredits 75.99 -> ~5.5 %
-    TEST_ASSERT_FLOAT_WITHIN(0.1, 4.21f / 75.99f * 100.f, m.percent());
+    // cap = spend + what's left: 4.21 / (4.21 + 75.99) -> ~5.2 %
+    TEST_ASSERT_FLOAT_WITHIN(0.1, 4.21f / (4.21f + 75.99f) * 100.f, m.percent());
     TEST_ASSERT_EQUAL_UINT32(0, m.resetAtEpoch);  // no subscription parsed yet
 
     TEST_ASSERT_TRUE(parse::subscription(sub.c_str(), sub.size(), s));
     m = monthlyWindow(s);
     TEST_ASSERT_EQUAL_UINT32(1788220800, m.resetAtEpoch);
 
-    // zero allowance -> absent (not a divide-by-zero "0 %" bar)
+    // late-cycle heavy spend (the 268% account state of 2026-08-29: spend
+    // ~51, balance 19.05) must read <= 100, not the old spend/balance ratio
+    s.totalCost = 51.05f;
+    s.remainingCredits = 19.05f;
+    m = monthlyWindow(s);
+    TEST_ASSERT_TRUE(m.present);
+    TEST_ASSERT_FLOAT_WITHIN(0.1, 51.05f / 70.1f * 100.f, m.percent());
+    TEST_ASSERT_TRUE(m.percent() <= 100.f);
+
+    // zero allowance AND zero spend -> absent (not a divide-by-zero "0 %" bar)
     s.remainingCredits = 0.f;
+    s.totalCost = 0.f;
     TEST_ASSERT_FALSE(monthlyWindow(s).present);
 }
 

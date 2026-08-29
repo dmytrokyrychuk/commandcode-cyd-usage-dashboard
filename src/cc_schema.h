@@ -74,16 +74,23 @@ struct UsageSnapshot {
 };
 
 // Derived "MONTHLY" window (the official usage dashboard shows 5h / weekly /
-// monthly bars, but the API's windowLimits only expose two). Convention:
-// cycle-to-date spend (summary.totalCost) against the total credit allowance
-// (remainingCredits = monthly + purchased + free), resetting at the
-// subscription period end. Present only when both sides parsed; renders "n/a"
-// otherwise — never a fake zero.
+// monthly bars, but the API's windowLimits only expose two — and the credits
+// section exposes only the CURRENT balance, no granted/used pair). Convention:
+// cycle-to-date spend (summary.totalCost) against the start-of-period credit
+// allowance, derived spend-invariantly as (totalCost + remainingCredits) —
+// spend plus what is still left (remainingCredits = monthly + purchased +
+// free). Resetting at the subscription period end. Percent is bounded at 100
+// as long as the summary window and the balance cover the same period;
+// top-ups during the period can only push it down, never above 100. The old
+// cap = remainingCredits read 268% and growing (see docs/api-notes.md).
+// Present only when both sides parsed; renders "n/a" otherwise — never a fake
+// zero.
 inline WindowLimit monthlyWindow(const UsageSnapshot& s) {
     WindowLimit w;
-    if (s.summaryPresent && s.creditsPresent && s.remainingCredits > 0.f) {
+    if (s.summaryPresent && s.creditsPresent &&
+        (s.totalCost + s.remainingCredits) > 0.f) {
         w.used = s.totalCost;
-        w.cap = s.remainingCredits;
+        w.cap = s.totalCost + s.remainingCredits;
         w.resetAtEpoch = s.periodEndEpoch;
         w.present = true;
     }

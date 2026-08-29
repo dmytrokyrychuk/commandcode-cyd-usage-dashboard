@@ -119,13 +119,16 @@ def main():
                                         "?": "x"}[s] for s in segs))
             lit = sum(1 for s in segs if s == "fill")
             if degraded:
-                # all three windows absent (n/a) -> nothing lit, LVGL draws no
-                # round-cap stub unlike the old arcs: exactly 0.
-                assert lit == 0, f"degraded row {i} must be all-dim (fill={lit})"
+                # sim/sim_main.cpp degraded: fiveHour 61.5/50 = 123% -> the
+                # >100% display guard: bar clamps to FULL (24 red segments),
+                # label reads "100%+". Weekly + monthly absent (n/a) -> all-dim
+                # bars (LVGL draws no round-cap stub unlike the old arcs).
+                want = (SEGS, 0, 0)[i]
+                assert lit == want, f"degraded row {i} fill={lit}, expected {want}"
             else:
                 # sim/sim_main.cpp: 5h 21.5/50=43% -> 10, wk 120/200=60% -> 14,
-                # monthly 36/75.99=47.4% -> 11 (half-up of pct*24/100)
-                want = (10, 14, 11)[i]
+                # monthly 36/(36+75.99)=32.1% -> 8 (half-up of pct*24/100)
+                want = (10, 14, 8)[i]
                 assert lit == want, f"row {i} fill count {lit}, expected {want}"
             print(f"row {i}: {lit}/{SEGS} segments")
 

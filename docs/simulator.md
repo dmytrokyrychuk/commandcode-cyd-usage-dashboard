@@ -30,7 +30,8 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
 - **Pixel assertions.** `tools/sim_check.py` reads the 24-bit BMP with stdlib
   only and asserts screen/row colors plus the *segment count* of each of the
   three 24-segment bars (emerald `0x10b981` filled, dim `0x143226` unfilled):
-  the ok scenario must light 10/14/11, the degraded scenario exactly 0. The
+  the ok scenario must light 10/14/8, the degraded one 24/0/0 (the >100%
+  display guard clamps the bar to full). The
   geometry constants are mirrored from `src/ui/dashboard.cpp` (rows at
   y=20/82/144, 10×16 segments on a 12px pitch from x=17), so a layout drift
   fails loudly instead of silently sampling the gap. The dashboard has no
@@ -73,16 +74,20 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
   countdowns relative to sim `now` instead of editing the shared fixture
   (native parser tests assert its literal values). It also overrides the
   window values (43% / 60%) and the derived MONTHLY window's inputs
-  (`totalCost` 36 / 75.99 = 47%, `periodEndEpoch` +3d5h) so the three bars
-  show distinct, deterministic fill counts (10/14/11) for the checker.
+  (`totalCost` 36 over allowance 36 + 75.99 = 32%, `periodEndEpoch` +3d5h)
+  so the three bars show distinct, deterministic fill counts (10/14/8) for
+  the checker.
 - MONTHLY is not an API field: `cc::monthlyWindow()` derives it as
-  usage-summary `totalCost` over total credit allowance, resetting at the
-  subscription `currentPeriodEnd` (see docs/api-notes.md). The degraded
-  scenario leaves it absent -> "n/a" + an all-dim bar.
+  usage-summary `totalCost` over the spend-invariant allowance
+  (`totalCost + remainingCredits`), resetting at the subscription
+  `currentPeriodEnd` (see docs/api-notes.md). The degraded scenario leaves
+  it absent -> "n/a" + an all-dim bar.
 - Degraded scenario (`--scenario degraded`): whoami + empty credits ->
-  "n/a" values; the balance label is created green and stays green even for
-  "n/a" text (pre-existing cosmetic quirk in `dashboard_refresh_cb`; the
-  checker documents it).
+  "n/a" values for weekly/monthly. Row 0 carries the >100% display-guard
+  fixture (fiveHour 61.5/50 = 123%): the checker asserts a full red bar and
+  the "100%+" clamped label instead of the raw inflated number. The balance
+  label is created green and stays green even for "n/a" text (pre-existing
+  cosmetic quirk in `dashboard_refresh_cb`; the checker documents it).
 - `--frames N` also prints the LVGL pool report (total/used/frag): the
   firmware runs the identical widget code in a 32 KB pool, so this is the
   cheap early-warning for LV_MEM_SIZE pressure.

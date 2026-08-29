@@ -151,9 +151,17 @@ cc::UsageSnapshot buildSnapshot(bool degraded) {
         if (!body.empty()) fn(body.c_str(), body.size(), s);
     };
     if (degraded) {
-        // Only the account is known; credits/sub windows absent -> all "n/a".
+        // Only the account is known; credits/sub windows absent -> "n/a".
         feed("whoami_full.json", cc::parse::whoami);
         feed("credits_empty.json", cc::parse::credits);
+        // Plus the >100% display-guard case: a window whose cap is smaller
+        // than its used (stale/overshoot cap — the state that printed a raw
+        // "268%" before the fix) must render "100%+" in hot red with a
+        // full-clamped bar, never the inflated number.
+        s.fiveHour.used = 61.5f;
+        s.fiveHour.cap = 50.0f;   // -> 123% -> clamped label + full red bar
+        s.fiveHour.resetAtEpoch = static_cast<uint32_t>(std::time(nullptr)) + 42 * 60;
+        s.fiveHour.present = true;
         s.status = cc::Status::Partial;
         g_age = "SIM - partial";
     } else {
@@ -173,12 +181,12 @@ cc::UsageSnapshot buildSnapshot(bool degraded) {
         s.fiveHour.resetAtEpoch = s.fetchedAtEpoch + 42 * 60;
         s.weekly.present = true;
         s.weekly.resetAtEpoch = s.fetchedAtEpoch + 3 * 86400 + 41 * 60;  // 3d 0h
-        // MONTHLY is derived (cc::monthlyWindow): totalCost / remainingCredits.
-        // Fixtures give 4.21/75.99 = 5.5% (a single lit segment); re-pin the
+        // MONTHLY is derived (cc::monthlyWindow): totalCost / (totalCost +
+        // remainingCredits). Fixtures give 4.21 / 80.20 = 5.2%; re-pin the
         // spend to mid-scale so all three bars differ, and give the derived
         // window a future period end (sub_full.json's 2026-09-01 ages out).
         s.summaryPresent = true;
-        s.totalCost = 36.0f;      // 36 / 75.99 = 47% -> 11/24 segments
+        s.totalCost = 36.0f;      // 36 / (36 + 75.99) = 32% -> 8/24 segments
         s.totalCount = 1234;
         s.periodEndEpoch = s.fetchedAtEpoch + 3 * 86400 + 5 * 3600;  // 3d 5h
         g_age = "SIM - ok";

@@ -84,6 +84,7 @@ struct BarRow {
     lv_obj_t* reset = nullptr;   // caption below the bar
     uint8_t fill = 0;            // lit segment count, read by the draw cb
     uint32_t color = kColDim;    // threshold color of the lit segments
+    uint32_t pctCol = kColPct;   // percent-label color (hot when clamped)
 };
 BarRow d_rows[kRows];
 
@@ -92,6 +93,11 @@ const char* const kRowTitle[kRows] = {"5-HOUR LIMIT", "WEEKLY LIMIT",
 
 const char* pctOrNA(const cc::WindowLimit& w, char* out, size_t n) {
     if (!w.present) return "n/a";
+    // Display guard: a window that reads > 100% (possible when an API-provided
+    // cap is stale or a derivation flags drift) never prints the raw number —
+    // the bar would silently clamp to full while the label inflated. "100%+"
+    // says "at or over the cap" without faking a zero or an exact figure.
+    if (w.percent() > 100.f) { snprintf(out, n, "100%%+"); return out; }
     snprintf(out, n, "%.0f%%", w.percent());
     return out;
 }
@@ -243,12 +249,20 @@ void renderRow(int idx, const cc::WindowLimit& w) {
 
     int fill = 0;
     uint32_t color = kColFill;
+    uint32_t pctCol = kColPct;
     if (w.present) {
         const float p = w.percent();
         fill = (int)(p * kSegs / 100.f + 0.5f);
         if (p > 0.f && fill < 1) fill = 1;  // any usage lights one segment
         fill = fill > kSegs ? kSegs : fill;
         color = p >= 90.f ? kColHot : p >= 70.f ? kColWarm : kColFill;
+        // A clamped "100%+" label gets the red hot color too, so the over-cap
+        // state is legible at a glance and matches the full bar.
+        if (p > 100.f) pctCol = kColHot;
+    }
+    if (row.pctCol != pctCol) {
+        row.pctCol = pctCol;
+        lv_obj_set_style_text_color(row.pct, lv_color_hex(pctCol), 0);
     }
     if (fill != row.fill || color != row.color) {  // repaint only on change
         row.fill = (uint8_t)fill;
