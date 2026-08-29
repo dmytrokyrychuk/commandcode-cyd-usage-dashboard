@@ -18,7 +18,7 @@ struct DeviceConfig {
     String webUser;           // Basic-Auth for provisioning web UI
     String webPass;           // Basic-Auth password (empty => no auth yet)
     uint8_t backlight = 200;  // 0..255
-    uint8_t idleBlankMin = 10; // blank backlight after N min idle; 0 = never
+    uint8_t idleBlankMin = 0;  // blank backlight after N min idle; 0 = never (default: always on)
 };
 
 /** Load from NVS. Returns true if a WiFi SSID has been saved. */

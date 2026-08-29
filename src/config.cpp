@@ -35,7 +35,7 @@ bool load(DeviceConfig& out) {
     out.webPass      = getString(p, "wp");
     out.refreshSec   = static_cast<uint16_t>(p.getUInt("ref", 60));
     out.backlight    = static_cast<uint8_t>(p.getUChar("bl", 200));
-    out.idleBlankMin = static_cast<uint8_t>(p.getUChar("idle", 10));
+    out.idleBlankMin = static_cast<uint8_t>(p.getUChar("idle", 0));
     p.end();
 
     if (out.refreshSec < 15) out.refreshSec = 15;  // politeness floor
