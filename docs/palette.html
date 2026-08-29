@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYD Usage Dashboard - Palette Reference</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 64px;
+    background: #060810; color: #e5e7eb;
+    font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .3px; }
+  .sub { color: #8b96a5; margin: 0 0 28px; }
+  .sub code { color: #9ca3af; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px;
+       color: #9ca3af; margin: 36px 0 14px; border-bottom: 1px solid #232b38; padding-bottom: 6px; }
+  .mocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+  figure.mock { margin: 0; }
+  figure.mock figcaption { margin-bottom: 8px; }
+  figure.mock figcaption b { display: block; font-size: 13px; color: #e5e7eb; }
+  figure.mock figcaption span { font-size: 12px; color: #8b96a5; }
+  figure.mock svg { width: 100%; height: auto; border: 1px solid #232b38; border-radius: 8px;
+                     box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+  figure.mock text { font-family: "Segoe UI", system-ui, sans-serif; }
+  .mocknote { color: #6b7280; font-size: 12px; margin-top: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .swatch { border: 1px solid #232b38; border-radius: 10px; overflow: hidden; background: #0e121b; }
+  .chip {
+    background: var(--bg); color: var(--txt);
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .chip-hex { font: 700 17px/1 Consolas, "Cascadia Code", monospace; letter-spacing: .5px; }
+  .chip-name { font-size: 11px; opacity: .85; text-transform: uppercase; letter-spacing: 1px; }
+  .meta { padding: 10px 16px 12px; color: #b6bec9; font-size: 12.5px; display: grid; gap: 3px; }
+  .meta b { color: #8b96a5; font-weight: 600; }
+  .note { color: #e5e7eb; }
+  .src { color: #6b7280; font: 11px/1.4 Consolas, monospace; }
+  .panel {
+    background: #10141d; border: 1px solid #232b38; border-radius: 10px;
+    padding: 16px 18px; margin-top: 8px; color: #c3cad4;
+  }
+  .panel h3 { margin: 14px 0 8px; font-size: 14px; color: #e5e7eb; }
+  .panel h3:first-child { margin-top: 0; }
+  .panel p { margin: 0 0 10px; }
+  .panel code { font: 12px Consolas, monospace; color: #38bdf8; }
+  .bars { display: grid; gap: 2px; margin: 12px 0 6px; }
+  .bar { height: 28px; display: flex; align-items: center; padding: 0 10px;
+         font: 11.5px Consolas, monospace; border-radius: 4px; border: 1px solid #232b38; }
+  .legend { color: #6b7280; font-size: 12px; margin-top: 4px; }
+  .flag { color: #fbbf24; font-weight: 600; }
+  ol { margin: 8px 0 0; padding-left: 22px; }
+  ol li { margin-bottom: 6px; }
+  footer { margin-top: 34px; color: #6b7280; font-size: 12px; }
+  footer code { color: #8b96a5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CYD Usage Dashboard &mdash; Color Palette</h1>
+  <p class="sub">Every color literal (<code>lv_color_hex()</code>, label helpers, status
+  <code>colMap</code>) in <code>src/ui/dashboard.cpp</code> + <code>src/ui/display.cpp</code>
+  (LVGL 8.3 &rarr; LovyanGFX &rarr; ILI9341, RGB565). 15 colors,
+  scanned 2026-08-29.</p>
+
+  <h2>Dashboard mockup</h2>
+  <div class="mocks">
+
+  <figure class="mock">
+    <figcaption><b>As the sim renders it</b><span>exact hex from dashboard.cpp on a gamma-neutral display</span></figcaption>
+    <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="As the sim renders it"
+         style="background:#0b0e14;image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
+    <!-- d_hdr: TOP_LEFT 8,6, montserrat_14, OK-status green -->
+    <text x="8" y="19" font-size="12" fill="#22c55e">Claude Max - synced 12s ago</text>
+
+    <!-- card at (6,28) 150x150 rx10, border 1, pad 6 -->
+    <rect x="6" y="28" width="150" height="150" rx="10" fill="#151a23" stroke="#232b38" stroke-width="1"/>
+    <text x="81.0" y="44" text-anchor="middle" font-size="11" letter-spacing="1" fill="#8b96a5">5-HOUR</text>
+    <path d="M 45.29 152.71 A 50.5 50.5 0 1 1 116.71 152.71" fill="none" stroke="#232b38" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 45.29 152.71 A 50.5 50.5 0 0 1 62.41 70.05" fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="62.41" cy="70.05" r="5.5" fill="#38bdf8"/>
+    <text x="81.0" y="126" text-anchor="middle" font-size="26" font-weight="600" fill="#e5e7eb">42%</text>
+    <text x="81.0" y="149" text-anchor="middle" font-size="11" fill="#6b7280">3h12m</text>
+
+    <!-- card at (164,28) 150x150 rx10, border 1, pad 6 -->
+    <rect x="164" y="28" width="150" height="150" rx="10" fill="#151a23" stroke="#232b38" stroke-width="1"/>
+    <text x="239.0" y="44" text-anchor="middle" font-size="11" letter-spacing="1" fill="#8b96a5">WEEKLY</text>
+    <path d="M 203.29 152.71 A 50.5 50.5 0 1 1 274.71 152.71" fill="none" stroke="#232b38" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 203.29 152.71 A 50.5 50.5 0 0 1 273.57 80.19" fill="none" stroke="#a78bfa" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="273.57" cy="80.19" r="5.5" fill="#a78bfa"/>
+    <text x="239.0" y="126" text-anchor="middle" font-size="26" font-weight="600" fill="#e5e7eb">66%</text>
+    <text x="239.0" y="149" text-anchor="middle" font-size="11" fill="#6b7280">2d04h</text>
+    <!-- d_bal: BOTTOM_LEFT 8,-8, montserrat_28 green -->
+    <text x="8" y="229" font-size="24" font-weight="600" fill="#22c55e">$18.42 left</text>
+    <!-- Sync btn: BOTTOM_RIGHT -8,-6, 90x34, bg 0x233043 -->
+    <rect x="222" y="200" width="90" height="34" rx="17" fill="#233043"/>
+    <text x="267" y="221" text-anchor="middle" font-size="12" fill="#e5e7eb">&#8635; Sync</text>
+    </svg>
+  </figure>
+
+  <figure class="mock">
+    <figcaption><b>Approx. what the CYD panel shows</b><span>same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)</span></figcaption>
+    <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="Approx. what the CYD panel shows"
+         style="background:#100c19;image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
+    <!-- d_hdr: TOP_LEFT 8,6, montserrat_14, OK-status green -->
+    <text x="8" y="19" font-size="12" fill="#21c65a">Claude Max - synced 12s ago</text>
+
+    <!-- card at (6,28) 150x150 rx10, border 1, pad 6 -->
+    <rect x="6" y="28" width="150" height="150" rx="10" fill="#191829" stroke="#212d3a" stroke-width="1"/>
+    <text x="81.0" y="44" text-anchor="middle" font-size="11" letter-spacing="1" fill="#8c96a5">5-HOUR</text>
+    <path d="M 45.29 152.71 A 50.5 50.5 0 1 1 116.71 152.71" fill="none" stroke="#212d3a" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 45.29 152.71 A 50.5 50.5 0 0 1 62.41 70.05" fill="none" stroke="#3abeff" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="62.41" cy="70.05" r="5.5" fill="#3abeff"/>
+    <text x="81.0" y="126" text-anchor="middle" font-size="26" font-weight="600" fill="#e6e7ef">42%</text>
+    <text x="81.0" y="149" text-anchor="middle" font-size="11" fill="#6b7184">3h12m</text>
+
+    <!-- card at (164,28) 150x150 rx10, border 1, pad 6 -->
+    <rect x="164" y="28" width="150" height="150" rx="10" fill="#191829" stroke="#212d3a" stroke-width="1"/>
+    <text x="239.0" y="44" text-anchor="middle" font-size="11" letter-spacing="1" fill="#8c96a5">WEEKLY</text>
+    <path d="M 203.29 152.71 A 50.5 50.5 0 1 1 274.71 152.71" fill="none" stroke="#212d3a" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 203.29 152.71 A 50.5 50.5 0 0 1 273.57 80.19" fill="none" stroke="#a58aff" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="273.57" cy="80.19" r="5.5" fill="#a58aff"/>
+    <text x="239.0" y="126" text-anchor="middle" font-size="26" font-weight="600" fill="#e6e7ef">66%</text>
+    <text x="239.0" y="149" text-anchor="middle" font-size="11" fill="#6b7184">2d04h</text>
+    <!-- d_bal: BOTTOM_LEFT 8,-8, montserrat_28 green -->
+    <text x="8" y="229" font-size="24" font-weight="600" fill="#21c65a">$18.42 left</text>
+    <!-- Sync btn: BOTTOM_RIGHT -8,-6, 90x34, bg 0x233043 -->
+    <rect x="222" y="200" width="90" height="34" rx="17" fill="#213142"/>
+    <text x="267" y="221" text-anchor="middle" font-size="12" fill="#e6e7ef">&#8635; Sync</text>
+    </svg>
+  </figure>
+  </div>
+  <p class="mocknote">Recreation of <code>ui::buildDashboard()</code> at native 320&times;240
+  (2&times; zoom): geometry and colors copied from <code>src/ui/dashboard.cpp</code> &mdash;
+  cards 150&times;150 at x=6/164, 270&deg; arcs starting at 135&deg; (verified against
+  <code>lv_arc.c:394</code>), ring width/radius measured off a real <code>ccyd_sim</code> BMP
+  capture, sample values 42&nbsp;% / 66&nbsp;%. <b>Status update (photo of this exact page vs.
+  the real CYD):</b> the panel&rsquo;s actual defect was stronger than this warm-skew model
+  &mdash; gray arcs rendered <span style="color:#86efac"><b>bright green</b></span>, the navy
+  Sync button <span style="color:#fca5a5"><b>red</b></span>, and card bg a hard pink. Those are
+  not gamma artifacts: they are the RGB565 <b>byteswap</b> fingerprint (0x232b38&rarr;(66,231,8)
+  green, 0x233043&rarr;(140,4,8) red, 0x151a23&rarr;(197,130,132) pink &mdash; every channel
+  matches the photo). Fixed at the flush site (<code>pushPixels(..., true)</code>); the low-gray
+  warm cast modeled on the right is a real but minor panel effect, kept here as the expected
+  residual difference between sim and hardware.</p>
+
+  <h2>Swatches</h2>
+  <div class="grid">
+      <div class="swatch" style="--bg:#0b0e14;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#0B0E14</span>
+          <span class="chip-name">Screen background</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(11, 14, 20)</div>
+          <div><b>RGB565 round-trip</b> #080C10 (8, 12, 16) &mdash; max channel drift 4</div>
+          <div class="note">dashboard + boot screen canvas</div>
+          <div class="src">dashboard.cpp:115, display.cpp:140</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#111827;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#111827</span>
+          <span class="chip-name">Status bar background</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(17, 24, 39)</div>
+          <div><b>RGB565 round-trip</b> #101821 (16, 24, 33) &mdash; max channel drift 6</div>
+          <div class="note">boot screen bottom bar</div>
+          <div class="src">display.cpp:185</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#151a23;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#151A23</span>
+          <span class="chip-name">Card background</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(21, 26, 35)</div>
+          <div><b>RGB565 round-trip</b> #101821 (16, 24, 33) &mdash; max channel drift 5</div>
+          <div class="note">the 5-HOUR / WEEKLY widget bg - intended dark navy</div>
+          <div class="src">dashboard.cpp:47, display.cpp:57</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#1f2937;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#1F2937</span>
+          <span class="chip-name">Track / heartbeat-off</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(31, 41, 55)</div>
+          <div><b>RGB565 round-trip</b> #192831 (25, 40, 49) &mdash; max channel drift 6</div>
+          <div class="note">boot arc track, dim heart dot</div>
+          <div class="src">display.cpp:108, display.cpp:154</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#232b38;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#232B38</span>
+          <span class="chip-name">Border / arc track</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(35, 43, 56)</div>
+          <div><b>RGB565 round-trip</b> #21283A (33, 40, 58) &mdash; max channel drift 3</div>
+          <div class="note">card border, arc MAIN ring</div>
+          <div class="src">dashboard.cpp:48, dashboard.cpp:129, dashboard.cpp:145, display.cpp:57</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#233043;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#233043</span>
+          <span class="chip-name">Button background</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(35, 48, 67)</div>
+          <div><b>RGB565 round-trip</b> #213142 (33, 49, 66) &mdash; max channel drift 2</div>
+          <div class="note">Sync button</div>
+          <div class="src">dashboard.cpp:160, display.cpp:57</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#22c55e;--txt:#0b0e14">
+        <div class="chip">
+          <span class="chip-hex">#22C55E</span>
+          <span class="chip-name">OK / balance</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(34, 197, 94)</div>
+          <div><b>RGB565 round-trip</b> #21C65A (33, 198, 90) &mdash; max channel drift 4</div>
+          <div class="note">green status, balance text, heartbeat</div>
+          <div class="src">dashboard.cpp:73, dashboard.cpp:154, display.cpp:108, display.cpp:206</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#6b7280;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#6B7280</span>
+          <span class="chip-name">Hint text</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(107, 114, 128)</div>
+          <div><b>RGB565 round-trip</b> #6B7184 (107, 113, 132) &mdash; max channel drift 4</div>
+          <div class="note">reset countdowns, demo caption</div>
+          <div class="src">dashboard.cpp:134, dashboard.cpp:150, display.cpp:176</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#ef4444;--txt:#e5e7eb">
+        <div class="chip">
+          <span class="chip-hex">#EF4444</span>
+          <span class="chip-name">Critical</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(239, 68, 68)</div>
+          <div><b>RGB565 round-trip</b> #EF4542 (239, 69, 66) &mdash; max channel drift 2</div>
+          <div class="note">red status header</div>
+          <div class="src">dashboard.cpp:73, dashboard.cpp:74</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#8b96a5;--txt:#0b0e14">
+        <div class="chip">
+          <span class="chip-hex">#8B96A5</span>
+          <span class="chip-name">Card titles</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(139, 150, 165)</div>
+          <div><b>RGB565 round-trip</b> #8C96A5 (140, 150, 165) &mdash; max channel drift 1</div>
+          <div class="note">'5-HOUR' / 'WEEKLY' labels</div>
+          <div class="src">dashboard.cpp:123, dashboard.cpp:139</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#fbbf24;--txt:#0b0e14">
+        <div class="chip">
+          <span class="chip-hex">#FBBF24</span>
+          <span class="chip-name">Warning</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(251, 191, 36)</div>
+          <div><b>RGB565 round-trip</b> #FFBE21 (255, 190, 33) &mdash; max channel drift 4</div>
+          <div class="note">amber status header, boot status text</div>
+          <div class="src">dashboard.cpp:73, dashboard.cpp:74, display.cpp:200</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#38bdf8;--txt:#0b0e14">
+        <div class="chip">
+          <span class="chip-hex">#38BDF8</span>
+          <span class="chip-name">Accent sky</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(56, 189, 248)</div>
+          <div><b>RGB565 round-trip</b> #3ABEFF (58, 190, 255) &mdash; max channel drift 7</div>
+          <div class="note">5-HOUR arc indicator, knob, demo %</div>
+          <div class="src">dashboard.cpp:130, display.cpp:155, display.cpp:156, display.cpp:177</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#9ca3af;--txt:#0b0e14">
+        <div class="chip">
+          <span class="chip-hex">#9CA3AF</span>
+          <span class="chip-name">Muted text</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(156, 163, 175)</div>
+          <div><b>RGB565 round-trip</b> #9CA2AD (156, 162, 173) &mdash; max channel drift 2</div>
+          <div class="note">header line, clock</div>
+          <div class="src">dashboard.cpp:118, display.cpp:170</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#a78bfa;--txt:#0b0e14">
+        <div class="chip">
+          <span class="chip-hex">#A78BFA</span>
+          <span class="chip-name">Accent violet</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(167, 139, 250)</div>
+          <div><b>RGB565 round-trip</b> #A58AFF (165, 138, 255) &mdash; max channel drift 5</div>
+          <div class="note">WEEKLY arc indicator</div>
+          <div class="src">dashboard.cpp:146</div>
+        </div>
+      </div>
+      <div class="swatch" style="--bg:#e5e7eb;--txt:#0b0e14">
+        <div class="chip">
+          <span class="chip-hex">#E5E7EB</span>
+          <span class="chip-name">Primary text</span>
+        </div>
+        <div class="meta">
+          <div><b>RGB888</b> rgb(229, 231, 235)</div>
+          <div><b>RGB565 round-trip</b> #E6E7EF (230, 231, 239) &mdash; max channel drift 4</div>
+          <div class="note">values, title, button label</div>
+          <div class="src">dashboard.cpp:132, dashboard.cpp:148, dashboard.cpp:161, display.cpp:146</div>
+        </div>
+      </div>
+  </div>
+
+  <h2>Why the sim and the physical panel disagree</h2>
+  <div class="panel">
+    <h3>1. What this comparison is for</h3>
+    <p>The left mockup is what the sim (and after the byteswap fix, the firmware's intent)
+    renders. The right one models the <i>residual</i> hardware effect that remains even with
+    correct pixel data: the dark ramp (<code>#0b0e14</code>&ndash;<code>#233043</code>) sits at
+    gray level 1&ndash;8 of 31 in RGB565, the bottom of the ILI9341 gamma curve, where cheap
+    panels track low-grays slightly warm. That cast is real but mild — an order of magnitude
+    subtler than the byteswap bug the photo actually caught (section 2). If a side-by-side
+    still looks this warm after a correct flash, that is panel physics; if it looks
+    <i>hue-rotated</i> (green grays, red navies), suspect data corruption again.</p>
+    <div class="bars">
+      <div class="bar" style="background:#151a23;color:#e5e7eb">intended&nbsp;&nbsp;#151A23&nbsp;&nbsp;rgb(21, 26, 35)</div>
+      <div class="bar" style="background:#101821;color:#e5e7eb">RGB565 round-trip&nbsp;&nbsp;#101821&nbsp;&nbsp;rgb(16, 24, 33)</div>
+    </div>
+    <p class="legend">Both bars are what the sim draws. The panel adds its own low-gray
+    red/magenta skew on top &mdash; no amount of correct hex will remove that.</p>
+
+    <h3>2. The real culprit (confirmed): RGB565 byteswap at the flush boundary</h3>
+    <p>The hardware showed the byteswap fingerprint, not a gamma cast: gray arc track
+    <code>#232b38</code> &rarr; <b>bright green</b> rgb(66,231,8), navy Sync button
+    <code>#233043</code> &rarr; <b>red</b> rgb(140,4,8), card <code>#151a23</code> &rarr;
+    <b>hard pink</b> rgb(197,130,132), white text &rarr; green. Only pure black/white are
+    565-byteswap-invariant &mdash; the earlier &ldquo;grays looked fine&rdquo; read was the
+    trap that hid this. ESP32 sends the little-endian buffer as-is; ILI9341 latches the high
+    byte first. Fix: swap <i>at the flush</i>
+    (<code>gfx.pushPixels(px, len, /*swap=*/true)</code> in <code>display.cpp</code>) and
+    keep <code>LV_COLOR_16_SWAP 0</code>, since the PC sim shares <code>lv_conf.h</code>
+    and reads the buffer natively &mdash; flipping both cancels; swapping globally breaks
+    the sim.</p>
+
+    <h3>3. Verification status</h3>
+    <ol>
+      <li><b>Done &mdash; photo triage:</b> sim screenshot vs panel photo compared widget by
+          widget; every mismatch matched the computed byteswap prediction, not a gamma cast.</li>
+      <li><b>Done &mdash; fix flashed:</b> <code>pushPixels(..., true)</code> built green and
+          uploaded over /dev/ttyUSB0. Confirm on hardware: grays return to gray, Sync pill is
+          navy again, card bg reads blue-gray (possibly with the mild warm residual modeled on
+          the right mockup above).</li>
+      <li><b>Still open (optional):</b> if the residual warm cast bothers you, raise the dark
+          ramp &mdash; <code>#151a23 &rarr; #1e293b</code>, <code>#0b0e14 &rarr; #111827</code>
+          &mdash; and bump <code>tools/sim_check.py</code>&rsquo;s card assertions to match.</li>
+    </ol>
+  </div>
+
+  <footer>Regenerate with <code>python3 tools/gen_palette.py</code> &mdash; call sites are
+  parsed from source, so new colors appear automatically (add a ROLES entry for a proper
+  name).</footer>
+</div>
+</body>
+</html>
