@@ -29,8 +29,16 @@
 
 namespace ui {
 
-/** Feed the snapshot the refresh timer renders (cheap copy, snapshot is POD). */
+/** Feed the snapshot the refresh timer renders (cheap copy, snapshot is POD).
+ *  Static data: only used when no provider is set (sim). The firmware must
+ *  use setDashboardDataProvider() instead — a one-shot copy at screen-build
+ *  time freezes the dashboard at whatever cc::latest() held then ("n/a" after
+ *  a boot that predates the first successful poll). */
 void setDashboardData(const cc::UsageSnapshot& snap);
+
+/** Live data source polled by the 1 s refresh timer (firmware: cc::latest,
+ *  which mutex-copies the snapshot). Wins over setDashboardData when set. */
+void setDashboardDataProvider(cc::UsageSnapshot (*cb)());
 
 /** Provider for the header suffix string (e.g. "ONLINE · 42 s ago").
  *  Firmware returns a stable static buffer per call; may be null. */

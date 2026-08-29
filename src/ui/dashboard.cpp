@@ -30,6 +30,7 @@ namespace {
 
 // Injectable data sources (sim vs firmware), see dashboard.h.
 cc::UsageSnapshot g_snap;
+cc::UsageSnapshot (*g_dataCb)() = nullptr;
 const char* (*g_ageCb)() = nullptr;
 void (*g_refreshCb)() = nullptr;
 NetInfo (*g_netCb)() = nullptr;
@@ -261,6 +262,7 @@ void renderRow(int idx, const cc::WindowLimit& w) {
 
 void dashboard_refresh_cb(lv_timer_t* t) {
     (void)t;
+    if (g_dataCb) g_snap = g_dataCb();  // live pull (firmware); sim uses static g_snap
     const cc::UsageSnapshot s = g_snap;
 
     // header: plan/login + age suffix, text colored by status
@@ -360,6 +362,7 @@ void buildDashboard() {
 }
 
 void setDashboardData(const cc::UsageSnapshot& snap) { g_snap = snap; }
+void setDashboardDataProvider(cc::UsageSnapshot (*cb)()) { g_dataCb = cb; }
 void setDashboardAgeText(const char* (*cb)()) { g_ageCb = cb; }
 void setDashboardRefreshCallback(void (*cb)()) { g_refreshCb = cb; }
 

@@ -271,7 +271,10 @@ void showProvisioningScreen() { build_screen(ScreenMode::Provisioning); }
 void showDemoScreen() { build_screen(ScreenMode::Demo); }
 
 void showDashboard() {
-    ui::setDashboardData(cc::latest());
+    // Live pull, not a one-shot copy: at boot the dashboard screen is built
+    // before the first poll completes, so cc::latest() is still an empty
+    // snapshot then — a static copy froze every field at "n/a" forever.
+    ui::setDashboardDataProvider(cc::latest);
     ui::setDashboardAgeText([]() -> const char* {
         static char buf[40];
         // '-' not '·': U+00B7 is outside LVGL's built-in Montserrat ASCII
