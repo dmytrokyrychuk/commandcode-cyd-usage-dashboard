@@ -2,11 +2,16 @@
  * config.h — persistent device config (NVS via Preferences).
  *
  * Stores WiFi credentials, the CommandCode API token, refresh cadence and
- * provisioning-web Basic-Auth. Single writer (main task); reads at boot.
+ * provisioning-web Basic-Auth. Five members are heap Arduino Strings, so
+ * cross-task access is guarded by a recursive mutex: any task may safely use
+ * update() (atomic read-modify-write + persist), snapshot() (locked copy) or
+ * lockConfig()/unlockConfig() (manual section). current() hands out the live
+ * singleton for the main task and for scalar-only reads.
  */
 #pragma once
 
 #include <Arduino.h>
+#include <functional>
 
 namespace config {
 
@@ -27,7 +32,24 @@ bool load(DeviceConfig& out);
 /** Persist to NVS. Returns false on flash write failure. */
 bool save(const DeviceConfig& in);
 
-/** In-RAM singleton (loadConfig at boot, save after edits). */
+/**
+ * Atomic read-modify-write: copies the live config, applies mutate, persists
+ * to NVS and swaps in the new copy — all under the config lock. Returns false
+ * if the NVS write failed. Keep mutate short (the lock spans one NVS commit)
+ * and never call back into config or block on network from inside it.
+ */
+bool update(const std::function<void(DeviceConfig&)>& mutate);
+
+/** Locked copy for off-main-task readers (web handlers, ccPoll). */
+DeviceConfig snapshot();
+
+/**
+ * In-RAM singleton. Practical contract: the String members (ssid, pass,
+ * apiToken, webUser, webPass) are only safe to touch from the main task or
+ * via snapshot()/update()/lockConfig(); other tasks must not read-copy them.
+ * Plain scalars (refreshSec, backlight, idleBlankMin — uint8_t/uint16_t) are
+ * safe from any task through current(): word-sized reads, ≤2 ms staleness.
+ */
 DeviceConfig& current();
 
 bool isProvisioned();          // ssid non-empty

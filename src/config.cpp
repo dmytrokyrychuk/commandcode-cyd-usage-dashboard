@@ -3,7 +3,9 @@
  *
  * All values stored as strings so a firmware update that changes field
  * widths/serialization can never misread old blobs; uint16_t refresh is
- * parsed defensively.
+ * parsed defensively. Every mutation of g_cfg and every Preferences
+ * transaction runs under the recursive config lock; off-main-task readers
+ * go through update()/snapshot()/lockConfig().
  */
 #include "config.h"
 
@@ -92,6 +94,24 @@ bool save(const DeviceConfig& in) {
 }
 
 DeviceConfig& current() { return g_cfg; }
+
+bool update(const std::function<void(DeviceConfig&)>& mutate) {
+    ensureLock();
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    DeviceConfig cand = g_cfg;              // private copy under lock
+    mutate(cand);
+    bool ok = save(cand);                   // save() re-enters (recursive)
+    xSemaphoreGiveRecursive(g_lock);
+    return ok;                              // on success save() already set g_cfg
+}
+
+DeviceConfig snapshot() {
+    ensureLock();
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    DeviceConfig copy = g_cfg;
+    xSemaphoreGiveRecursive(g_lock);
+    return copy;
+}
 
 bool isProvisioned() { return !g_cfg.ssid.isEmpty(); }
 bool hasApiToken()   { return !g_cfg.apiToken.isEmpty(); }
