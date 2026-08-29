@@ -68,7 +68,7 @@ void dashboard_refresh_cb(lv_timer_t* t) {
 
     // header: mode + plan + status color dot
     lv_label_set_text_fmt(d_hdr, "%s  %s",
-                          s.plan[0] ? s.plan : (s.accountPresent ? s.login : "—"),
+                          s.plan[0] ? s.plan : (s.accountPresent ? s.login : "-"),
                           g_ageCb ? g_ageCb() : "");
     static const uint32_t colMap[] = {0x22c55e, 0xfbbf24, 0xef4444,
                                       0xef4444, 0xfbbf24, 0xef4444};
@@ -115,7 +115,7 @@ void buildDashboard() {
     lv_obj_set_style_bg_color(g_dashScreen, lv_color_hex(0x0b0e14), 0);
     lv_obj_clear_flag(g_dashScreen, LV_OBJ_FLAG_SCROLLABLE);
 
-    d_hdr = mk_lbl(g_dashScreen, "…", &lv_font_montserrat_14, 0x9ca3af);
+    d_hdr = mk_lbl(g_dashScreen, "...", &lv_font_montserrat_14, 0x9ca3af);
     lv_obj_align(d_hdr, LV_ALIGN_TOP_LEFT, 8, 6);
 
     // Left card: 5-hour window
@@ -129,7 +129,7 @@ void buildDashboard() {
     lv_obj_set_style_arc_color(d_arc5, lv_color_hex(0x232b38), LV_PART_MAIN);
     lv_obj_set_style_arc_color(d_arc5, lv_color_hex(0x38bdf8), LV_PART_INDICATOR);
     lv_obj_clear_flag(d_arc5, LV_OBJ_FLAG_CLICKABLE);
-    d_val5 = mk_lbl(c1, "—", &lv_font_montserrat_28, 0xe5e7eb);
+    d_val5 = mk_lbl(c1, "-", &lv_font_montserrat_28, 0xe5e7eb);
     lv_obj_align(d_val5, LV_ALIGN_CENTER, 0, 12);
     d_r5 = mk_lbl(c1, "", &lv_font_montserrat_14, 0x6b7280);
     lv_obj_align(d_r5, LV_ALIGN_CENTER, 0, 36);
@@ -145,7 +145,7 @@ void buildDashboard() {
     lv_obj_set_style_arc_color(d_arcw, lv_color_hex(0x232b38), LV_PART_MAIN);
     lv_obj_set_style_arc_color(d_arcw, lv_color_hex(0xa78bfa), LV_PART_INDICATOR);
     lv_obj_clear_flag(d_arcw, LV_OBJ_FLAG_CLICKABLE);
-    d_valw = mk_lbl(c2, "—", &lv_font_montserrat_28, 0xe5e7eb);
+    d_valw = mk_lbl(c2, "-", &lv_font_montserrat_28, 0xe5e7eb);
     lv_obj_align(d_valw, LV_ALIGN_CENTER, 0, 12);
     d_rw = mk_lbl(c2, "", &lv_font_montserrat_14, 0x6b7280);
     lv_obj_align(d_rw, LV_ALIGN_CENTER, 0, 36);
