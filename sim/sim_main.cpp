@@ -140,6 +140,9 @@ std::string resolveDataDir(const std::string& want) {
 
 const char* ageCb() { return g_age; }
 
+// Fake network status for the info page (firmware supplies net:: values).
+ui::NetInfo fakeNet() { return {"SIM-Lab-5G", "192.168.1.42", "Station"}; }
+
 cc::UsageSnapshot buildSnapshot(bool degraded) {
     cc::UsageSnapshot s{};
     const auto feed = [&](const char* name,
@@ -198,6 +201,7 @@ void syncClicked() {
 
 int main(int argc, char** argv) {
     const char* shot = nullptr;
+    const char* page = "dash";
     int frames = 0, seen = 0;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--scenario") && i + 1 < argc) {
@@ -209,6 +213,8 @@ int main(int argc, char** argv) {
         } else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) {
             g_dataDir = argv[++i];
             g_dataExplicit = true;
+        } else if (!std::strcmp(argv[i], "--page") && i + 1 < argc) {
+            page = argv[++i];
         } else {
             std::fprintf(stderr, "unknown/unfinished arg: %s\n", argv[i]);
             return 2;
@@ -254,7 +260,9 @@ int main(int argc, char** argv) {
     lv_indev_drv_register(&indevDrv);
 
     ui::setDashboardRefreshCallback(syncClicked);
+    ui::setDashboardNetInfoCb(fakeNet);
     loadScenario();
+    if (!std::strcmp(page, "info")) ui::scrollDashboardToPage(1);
 
     uint32_t last = SDL_GetTicks();
     bool quit = false;
