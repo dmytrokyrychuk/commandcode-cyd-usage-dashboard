@@ -69,6 +69,9 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
 <label for="wp">Config-UI password (new one)</label>
 <input id="wp" type="password" autocomplete="new-password">
 <button class="sec" id="btnAuth">Set admin credentials</button>
+<label for="idle">Screen timeout (minutes, 0 = always on)</label>
+<input id="idle" type="number" min="0" max="255" value="0">
+<button class="sec" id="btnIdle">Save display setting</button>
 <label for="fw">OTA firmware (.bin from pio run)</label>
 <input id="fw" type="file" accept=".bin">
 <button class="sec" id="btnOta">Upload &amp; flash firmware</button>
@@ -92,6 +95,7 @@ async function refresh(){
     $('s-sync').textContent=j.last_sync||'never';
     $('tokHint').textContent=j.token?`saved: ${j.token}`:'';
     $('ref').value=j.refresh||60;
+    if(j.idle!==undefined)$('idle').value=j.idle;
   }catch(e){}
 }
 async function scan(retries=4){
@@ -128,6 +132,7 @@ $('btnTok').onclick=()=>{const t=$('tok').value.trim();
   if(!t)return set('mTok','paste a token first','err');
   post('/api/token',{token:t,refresh:+$('ref').value||60},'mTok').then(ok=>{if(ok)$('tok').value=''})};
 $('btnTest').onclick=()=>post('/api/test',{token:$('tok').value.trim()},'mTok');
+$('btnIdle').onclick=()=>{post('/api/display',{idle:Math.max(0,Math.min(255,+$('idle').value||0))},'mDev')};
 $('btnAuth').onclick=async()=>{
   const u=$('wu').value.trim(),p=$('wp').value;
   if(!u||p.length<8)return set('mDev','user + 8+ char password required','err');
