@@ -282,4 +282,8 @@ void setDashboardData(const cc::UsageSnapshot& snap) { g_snap = snap; }
 void setDashboardAgeText(const char* (*cb)()) { g_ageCb = cb; }
 void setDashboardRefreshCallback(void (*cb)()) { g_refreshCb = cb; }
 
+// Temporary stubs — real bodies land with the info page (Task 4).
+void setDashboardNetInfoCb(NetInfo (*cb)()) { (void)cb; }
+void scrollDashboardToPage(int page) { (void)page; }
+
 }  // namespace ui
