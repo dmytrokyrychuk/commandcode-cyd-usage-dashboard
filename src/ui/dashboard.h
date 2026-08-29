@@ -7,9 +7,13 @@
  * registered callback. Firmware wiring: ui::showDashboard() (display.cpp);
  * simulator wiring: sim/sim_main.cpp.
  *
- * Screen ownership: buildDashboard() replaces the active screen; LVGL's
- * lv_scr_load() deletes the previously loaded screen automatically, so no
- * manual teardown is needed when switching back to other screens.
+ * Screen ownership: LVGL 8.3's lv_scr_load() does NOT delete the previous
+ * screen (only lv_scr_load_anim with auto_del does), so this module tracks
+ * and deletes its own screen (g_dashScreen) on rebuild; callers that load a
+ * different screen leave ours parked until we're rebuilt. The 1 s refresh
+ * timer is likewise deleted on rebuild — lv_timers are global objects that
+ * outlive screen deletion, and showDashboard() is re-called on every
+ * AP<->online transition by main.cpp.
  */
 #pragma once
 

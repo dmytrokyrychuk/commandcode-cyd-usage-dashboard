@@ -104,6 +104,10 @@ void refresh_btn_cb(lv_event_t* e) {
 static lv_obj_t* g_dashScreen = nullptr;
 
 void buildDashboard() {
+    // Rebuild-safe teardown: delete the previous timer AND the previous
+    // screen (lv_scr_load would not). Without this, each AP<->online
+    // transition in main.cpp leaks a 1 Hz timer + one orphan screen.
+    if (d_refresh_timer) { lv_timer_del(d_refresh_timer); d_refresh_timer = nullptr; }
     if (g_dashScreen) { lv_obj_del(g_dashScreen); }
     g_dashScreen = nullptr;
 
