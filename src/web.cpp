@@ -61,8 +61,8 @@ void jsonErr(AsyncWebServerRequest* r, int code, const char* msg) {
 /** Returns true if the request was answered (i.e. caller must stop). */
 bool gate(AsyncWebServerRequest* r) {
     if (!config::webAuthEnabled()) return false;  // bootstrap mode: open
-    if (r->authenticate(config::current().webUser.c_str(),
-                        config::current().webPass.c_str(),
+    const config::DeviceConfig cfg = config::snapshot();
+    if (r->authenticate(cfg.webUser.c_str(), cfg.webPass.c_str(),
                         "CYD setup", /*isHash=*/false)) {
         return false;
     }
@@ -94,7 +94,7 @@ void handleNotFound(AsyncWebServerRequest* r) {
 }
 
 void sendState(AsyncWebServerRequest* r) {
-    const auto& cfg = config::current();
+    const config::DeviceConfig cfg = config::snapshot();
     JsonDocument d;
     JsonObject o = d.to<JsonObject>();
     o["mode"] = net::modeName();
@@ -172,10 +172,11 @@ void handleWifiPost(AsyncWebServerRequest* r, JsonVariant body) {
     if (const String err = config::validateWifi(ssid, pass); !err.isEmpty()) {
         return jsonErr(r, 400, err.c_str());
     }
-    auto cfg = config::current();
-    cfg.ssid = ssid;
-    cfg.pass = pass;
-    if (!config::save(cfg)) return jsonErr(r, 500, "NVS write failed");
+    if (!config::update([&](config::DeviceConfig& c) {
+            c.ssid = ssid;
+            c.pass = pass;
+        }))
+        return jsonErr(r, 500, "NVS write failed");
     config::noteCleanBoot();  // fresh creds: leave safe mode if we were in it
     jsonOk(r, "WiFi saved — reconnecting");
     net::restart();
@@ -187,13 +188,14 @@ void handleTokenPost(AsyncWebServerRequest* r, JsonVariant body) {
     if (const String err = config::validateToken(tok); !err.isEmpty()) {
         return jsonErr(r, 400, err.c_str());
     }
-    auto cfg = config::current();
-    cfg.apiToken = tok;
-    if (body["refresh"].is<uint32_t>()) {
-        uint32_t ref = body["refresh"];
-        cfg.refreshSec = static_cast<uint16_t>(ref < 15 ? 15 : (ref > 3600 ? 3600 : ref));
-    }
-    if (!config::save(cfg)) return jsonErr(r, 500, "NVS write failed");
+    if (!config::update([&](config::DeviceConfig& c) {
+            c.apiToken = tok;
+            if (body["refresh"].is<uint32_t>()) {
+                uint32_t ref = body["refresh"];
+                c.refreshSec = static_cast<uint16_t>(ref < 15 ? 15 : (ref > 3600 ? 3600 : ref));
+            }
+        }))
+        return jsonErr(r, 500, "NVS write failed");
     jsonOk(r, "token saved");
     cc::requestRefresh();
 }
@@ -202,20 +204,21 @@ void handleDisplayPost(AsyncWebServerRequest* r, JsonVariant body) {
     if (gate(r)) return;
     if (!body["idle"].is<uint32_t>())
         return jsonErr(r, 400, "idle must be an integer (minutes, 0 = always on)");
-    uint32_t idle = body["idle"];
+    const uint32_t idle = body["idle"];
     if (idle > 255) return jsonErr(r, 400, "idle too long (max 255 min; 0 = always on)");
-    auto cfg = config::current();
     // Skip the NVS write when unchanged — every save() commits all keys.
-    if (idle == cfg.idleBlankMin) return jsonOk(r, "unchanged");
-    cfg.idleBlankMin = static_cast<uint8_t>(idle);
-    if (!config::save(cfg)) return jsonErr(r, 500, "NVS write failed");
+    if (idle == config::snapshot().idleBlankMin) return jsonOk(r, "unchanged");
+    if (!config::update([idle](config::DeviceConfig& c) {
+            c.idleBlankMin = static_cast<uint8_t>(idle);
+        }))
+        return jsonErr(r, 500, "NVS write failed");
     jsonOk(r, idle ? "screen will blank after timeout" : "screen always on");
 }
 
 void handleTestPost(AsyncWebServerRequest* r, JsonVariant body) {
     if (gate(r)) return;
     String tok = body["token"] | "";
-    if (tok.isEmpty()) tok = config::current().apiToken;
+    if (tok.isEmpty()) tok = config::snapshot().apiToken;
     switch (cc::testToken(tok)) {
         case cc::Status::Ok:          return jsonOk(r, "token valid");
         case cc::Status::AuthInvalid: return jsonErr(r, 401, "token rejected (401)");
@@ -233,10 +236,11 @@ void handleAuthPost(AsyncWebServerRequest* r, JsonVariant body) {
     if (u.isEmpty() || u.length() > 32) return jsonErr(r, 400, "username invalid");
     if (p.length() < 8 || p.length() > 64)
         return jsonErr(r, 400, "password must be 8-64 chars");
-    auto cfg = config::current();
-    cfg.webUser = u;
-    cfg.webPass = p;
-    if (!config::save(cfg)) return jsonErr(r, 500, "NVS write failed");
+    if (!config::update([&](config::DeviceConfig& c) {
+            c.webUser = u;
+            c.webPass = p;
+        }))
+        return jsonErr(r, 500, "NVS write failed");
     jsonOk(r, "admin credentials set");
 }
 

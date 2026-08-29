@@ -40,7 +40,7 @@ void startAP() {
 }
 
 void startJoin() {
-    const auto& cfg = config::current();
+    const config::DeviceConfig cfg = config::snapshot();
     WiFi.mode(WIFI_MODE_STA);
     WiFi.setHostname("cmdcode-cyd");
     WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
@@ -146,7 +146,7 @@ String localIp() {
 String ssid() {
     if (g_mode == Mode::AP_Provisioning) return String(kApSsid);
     const String live = WiFi.SSID();
-    return live.length() ? live : config::current().ssid;
+    return live.length() ? live : config::snapshot().ssid;
 }
 
 bool apMode() { return g_mode == Mode::AP_Provisioning; }
