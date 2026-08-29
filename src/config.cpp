@@ -8,6 +8,7 @@
 #include "config.h"
 
 #include <Preferences.h>
+#include <freertos/semphr.h>
 
 namespace config {
 
@@ -17,6 +18,14 @@ constexpr char kNs[] = "ccyd";  // NVS namespace (<=15 chars)
 
 DeviceConfig g_cfg;
 
+// Recursive: update() holds it while save() re-enters, and Preferences is
+// always opened inside our lock — never the reverse (no lock cycle).
+SemaphoreHandle_t g_lock = nullptr;
+
+void ensureLock() {
+    if (!g_lock) g_lock = xSemaphoreCreateRecursiveMutex();
+}
+
 String getString(Preferences& p, const char* key, const char* def = "") {
     return p.getString(key, def);
 }
@@ -24,42 +33,62 @@ String getString(Preferences& p, const char* key, const char* def = "") {
 }  // namespace
 
 bool load(DeviceConfig& out) {
-    Preferences p;
-    if (!p.begin(kNs, true)) {
-        return false;
-    }
-    out.ssid         = getString(p, "ssid");
-    out.pass         = getString(p, "pass");
-    out.apiToken     = getString(p, "tok");
-    out.webUser      = getString(p, "wu");
-    out.webPass      = getString(p, "wp");
-    out.refreshSec   = static_cast<uint16_t>(p.getUInt("ref", 60));
-    out.backlight    = static_cast<uint8_t>(p.getUChar("bl", 200));
-    out.idleBlankMin = static_cast<uint8_t>(p.getUChar("idle", 0));
-    p.end();
+    ensureLock();
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    bool ok;
+    {
+        Preferences p;
+        if (p.begin(kNs, true)) {
+            out.ssid         = getString(p, "ssid");
+            out.pass         = getString(p, "pass");
+            out.apiToken     = getString(p, "tok");
+            out.webUser      = getString(p, "wu");
+            out.webPass      = getString(p, "wp");
+            out.refreshSec   = static_cast<uint16_t>(p.getUInt("ref", 60));
+            out.backlight    = static_cast<uint8_t>(p.getUChar("bl", 200));
+            out.idleBlankMin = static_cast<uint8_t>(p.getUChar("idle", 0));
+            p.end();
 
-    if (out.refreshSec < 15) out.refreshSec = 15;  // politeness floor
-    if (out.backlight == 0)  out.backlight  = 10;  // never fully stuck-dark
-    g_cfg = out;
-    return !out.ssid.isEmpty();
+            if (out.refreshSec < 15) out.refreshSec = 15;  // politeness floor
+            if (out.backlight == 0)  out.backlight  = 10;  // never fully stuck-dark
+            g_cfg = out;
+            ok = !out.ssid.isEmpty();
+        } else {
+            ok = false;
+        }
+    }
+    xSemaphoreGiveRecursive(g_lock);
+    return ok;
 }
 
 bool save(const DeviceConfig& in) {
-    Preferences p;
-    if (!p.begin(kNs, false)) {
-        return false;
+    ensureLock();
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    bool ok;
+    {
+        Preferences p;
+        if (p.begin(kNs, false)) {
+            p.putString("ssid", in.ssid);
+            p.putString("pass", in.pass);
+            p.putString("tok",  in.apiToken);
+            p.putString("wu",   in.webUser);
+            p.putString("wp",   in.webPass);
+            p.putUInt("ref",    in.refreshSec);
+            p.putUChar("bl",    in.backlight);
+            p.putUChar("idle",  in.idleBlankMin);
+            p.end();  // Arduino core 3.x: each put commits; end() releases the handle
+            g_cfg = in;
+            ok = true;
+        } else {
+            ok = false;
+        }
     }
-    p.putString("ssid", in.ssid);
-    p.putString("pass", in.pass);
-    p.putString("tok",  in.apiToken);
-    p.putString("wu",   in.webUser);
-    p.putString("wp",   in.webPass);
-    p.putUInt("ref",    in.refreshSec);
-    p.putUChar("bl",    in.backlight);
-    p.putUChar("idle",  in.idleBlankMin);
-    p.end();  // Arduino core 3.x: each put commits; end() releases the handle
-    g_cfg = in;
-    return true;
+    if (ok) {
+        static uint32_t g_saveCount = 0;
+        Serial.printf("[cfg] save #%u\n", (unsigned)++g_saveCount);
+    }
+    xSemaphoreGiveRecursive(g_lock);
+    return ok;
 }
 
 DeviceConfig& current() { return g_cfg; }
@@ -82,12 +111,17 @@ int g_crashBoots = 0;
 bool g_safeMode = false;
 
 bool bootIntoSafeMode() {
-    Preferences p;
-    if (p.begin(kNs, false)) {
-        g_crashBoots = (int)p.getUInt("bootn", 0) + 1;  // cleared after 60 s
-        p.putUInt("bootn", g_crashBoots);
-        p.end();
+    ensureLock();
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    {
+        Preferences p;
+        if (p.begin(kNs, false)) {
+            g_crashBoots = (int)p.getUInt("bootn", 0) + 1;  // cleared after 60 s
+            p.putUInt("bootn", g_crashBoots);
+            p.end();
+        }
     }
+    xSemaphoreGiveRecursive(g_lock);
     g_safeMode = g_crashBoots >= 3;
     if (g_safeMode) {
         Serial.printf("[cfg] %d crash-boots -> SAFE MODE (forcing AP)\n", g_crashBoots);
@@ -96,11 +130,16 @@ bool bootIntoSafeMode() {
 }
 
 void noteCleanBoot() {
-    Preferences p;
-    if (p.begin(kNs, false)) {
-        p.putUInt("bootn", 0);
-        p.end();
+    ensureLock();
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    {
+        Preferences p;
+        if (p.begin(kNs, false)) {
+            p.putUInt("bootn", 0);
+            p.end();
+        }
     }
+    xSemaphoreGiveRecursive(g_lock);
     g_crashBoots = 0;
     g_safeMode = false;
 }
