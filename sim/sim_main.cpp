@@ -18,6 +18,8 @@
 #include <SDL.h>
 #include <lvgl.h>
 
+#include <sys/stat.h>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -113,8 +115,28 @@ std::string slurp(const std::string& p) {
 }
 
 std::string g_dataDir = "data";
+bool        g_dataExplicit = false;
 bool        g_degraded = false;
 const char* g_age = "";
+
+// README/docs run the binary from the repo root (./sim/build/ccyd_sim), where
+// the CWD-relative default "data" doesn't exist -> silent blank render. When
+// --data wasn't given, probe the two sane locations instead of trusting CWD.
+std::string resolveDataDir(const std::string& want) {
+    const auto hasFixtures = [](const std::string& d) {
+        struct stat st;
+        return ::stat((d + "/credits_full.json").c_str(), &st) == 0;
+    };
+    if (hasFixtures(want)) return want;
+    for (const char* alt : {"sim/data", "data"})
+        if (hasFixtures(alt)) {
+            std::fprintf(stderr, "[sim] data dir '%s' not found, using '%s'\n",
+                         want.c_str(), alt);
+            return alt;
+        }
+    std::fprintf(stderr, "[sim] no fixtures found (run sim/prepare.sh?)\n");
+    return want;
+}
 
 const char* ageCb() { return g_age; }
 
@@ -178,11 +200,13 @@ int main(int argc, char** argv) {
             frames = std::atoi(argv[++i]);
         } else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) {
             g_dataDir = argv[++i];
+            g_dataExplicit = true;
         } else {
             std::fprintf(stderr, "unknown/unfinished arg: %s\n", argv[i]);
             return 2;
         }
     }
+    if (!g_dataExplicit) g_dataDir = resolveDataDir(g_dataDir);
 
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());

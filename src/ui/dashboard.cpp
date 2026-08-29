@@ -32,7 +32,7 @@ const char* pctOrNA(const cc::WindowLimit& w, char* out, size_t n) {
 }
 
 uint32_t d_resetText(const cc::WindowLimit& w, char* out, size_t n) {
-    if (!w.present || !w.resetAtEpoch) { snprintf(out, n, ""); return 0; }
+    if (!w.present || !w.resetAtEpoch) { out[0] = '\0'; return 0; }
     const int32_t left = static_cast<int32_t>(w.resetAtEpoch - (uint32_t)time(nullptr));
     if (left <= 0) { snprintf(out, n, "now"); return 0; }
     if (left < 3600) snprintf(out, n, "%dm", (int)(left / 60));

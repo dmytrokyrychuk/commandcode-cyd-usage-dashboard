@@ -73,7 +73,8 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
     --scenario degraded   partial-data scenario (all windows n/a)
     --frames N            exit after N composited frames (headless proof)
     --screenshot out.bmp  write the last framebuffer as BMP
-    --data DIR            fixture dir (default: sim/data, refreshed by prepare.sh)
+    --data DIR            fixture dir (default: "data", auto-probes sim/data and
+                          data/ so root-dir and sim-dir launches both work)
 
 ## Commands
 
