@@ -193,6 +193,50 @@ void test_summary_alt_tokens_key(void) {
     TEST_ASSERT_EQUAL_UINT32(1234567, s.totalTokens);
 }
 
+// --- resetText: "Resets in HH:MM" under 24 h -------------------------------
+static std::string fmtAt(const WindowLimit& w, uint32_t now) {
+    char buf[24];
+    cc::resetText(w, now, buf, sizeof buf);
+    return buf;
+}
+
+void test_reset_text_formats(void) {
+    const uint32_t now = 1786800000;  // arbitrary fixed "now"
+    WindowLimit w;
+    w.present = true;
+    w.resetAtEpoch = now;
+
+    w.resetAtEpoch = now + 30;                 // sub-minute floors to 00:00
+    TEST_ASSERT_EQUAL_STRING("Resets in 00:00", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 42 * 60;
+    TEST_ASSERT_EQUAL_STRING("Resets in 00:42", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 3 * 3600 + 41 * 60;
+    TEST_ASSERT_EQUAL_STRING("Resets in 03:41", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 86399;              // 23:59:59 still HH:MM
+    TEST_ASSERT_EQUAL_STRING("Resets in 23:59", fmtAt(w, now).c_str());
+
+    w.resetAtEpoch = now + 86400;              // exactly 24 h -> day form
+    TEST_ASSERT_EQUAL_STRING("Resets in 1d 0h", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 90060;              // 25h01m
+    TEST_ASSERT_EQUAL_STRING("Resets in 1d 1h", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 6 * 86400 + 23 * 3600;
+    TEST_ASSERT_EQUAL_STRING("Resets in 6d 23h", fmtAt(w, now).c_str());
+
+    // >= 7 days: absolute date, UTC. reset = 2026-09-02T00:00Z.
+    w.resetAtEpoch = 1788307200;
+    TEST_ASSERT_EQUAL_STRING("Resets on Sep 2",
+                             fmtAt(w, 1788307200 - 8 * 86400).c_str());
+
+    w.resetAtEpoch = now - 1;                  // past
+    TEST_ASSERT_EQUAL_STRING("Resets now", fmtAt(w, now).c_str());
+
+    WindowLimit absent;                        // present=false
+    TEST_ASSERT_EQUAL_STRING("n/a", fmtAt(absent, now).c_str());
+    w.present = true;
+    w.resetAtEpoch = 0;                        // unknown reset -> empty
+    TEST_ASSERT_EQUAL_STRING("", fmtAt(w, now).c_str());
+}
+
 void test_not_json(void) {
     FIXTURE_JSON("not_json.html");
     UsageSnapshot s = fresh();
@@ -214,6 +258,7 @@ int main(int, char**) {
     RUN_TEST(test_subscription_epoch_millis_period_end);
     RUN_TEST(test_subscription_garbage_period_end);
     RUN_TEST(test_monthly_window_derivation);
+    RUN_TEST(test_reset_text_formats);
     RUN_TEST(test_subscription_no_identifiers);
     RUN_TEST(test_summary_alt_tokens_key);
     RUN_TEST(test_not_json);
