@@ -72,7 +72,6 @@ constexpr int kBarW   = kSegs * kSegW + (kSegs - 1) * kSegGap;  // 286
 constexpr int kProgH  = 5;    // top sync-progress strip height (exact px)
 
 lv_obj_t *d_bar = nullptr;   // 5 px sync-progress strip, screen top
-lv_obj_t *d_bal = nullptr;
 lv_obj_t *i_ssid = nullptr;
 lv_obj_t *i_ip = nullptr;
 lv_obj_t *i_mode = nullptr;
@@ -279,9 +278,6 @@ void dashboard_refresh_cb(lv_timer_t* t) {
     renderRow(1, s.weekly);
     renderRow(2, cc::monthlyWindow(s));
 
-    if (s.creditsPresent) lv_label_set_text_fmt(d_bal, "$%.2f left", s.remainingCredits);
-    else lv_label_set_text(d_bal, "n/a");
-
     if (i_ssid) {  // info widgets exist until teardown nulls them
         const NetInfo ni = g_netCb ? g_netCb() : NetInfo{"", "", ""};
         lv_label_set_text(i_ssid, ni.ssid && ni.ssid[0] ? ni.ssid : "n/a");
@@ -367,11 +363,7 @@ void buildDashboard() {
 
     for (int i = 0; i < kRows; ++i) make_bar_row(pgDash, i);
 
-    // Bottom strip: balance (left) + swipe hint (right). The Sync pill now
-    // lives on the info page (pgInfo) — see the page-2 block above.
-    d_bal = mk_lbl(pgDash, "n/a", &lv_font_montserrat_28, kColOk);
-    lv_obj_align(d_bal, LV_ALIGN_BOTTOM_LEFT, 8, -4);
-
+    // Bottom strip: swipe hint (right). The Sync pill lives on the info page (pgInfo).
     lv_obj_t* fwdHint = mk_lbl(pgDash, "Info " LV_SYMBOL_RIGHT, &lv_font_montserrat_14, kColHint);
     lv_obj_align(fwdHint, LV_ALIGN_BOTTOM_RIGHT, -8, -8);
 
