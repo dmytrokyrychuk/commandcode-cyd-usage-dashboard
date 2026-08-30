@@ -18,6 +18,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <ctime>
 
 namespace cc {
 
@@ -95,6 +97,34 @@ inline WindowLimit monthlyWindow(const UsageSnapshot& s) {
         w.present = true;
     }
     return w;
+}
+
+// "Resets in 00:42" / "Resets in 23:59" / "Resets in 1d 0h" / "Resets on Sep 2".
+// Anything under 24 h renders as a zero-padded HH:MM countdown; beyond that
+// switches to days, then an absolute UTC date. ASCII only: the CYD's built-in
+// Montserrat lacks em-dash/middot glyphs (see cd07b90). `now` is a parameter
+// (not time(nullptr)) so the native tests are deterministic; the LVGL caller
+// passes wall-clock time. Lives in the header (like monthlyWindow) because it
+// is pure data-model presentation the shared UI and the host tests both need.
+inline void resetText(const WindowLimit& w, uint32_t nowEpoch, char* out, size_t n) {
+    if (!w.present) { snprintf(out, n, "n/a"); return; }
+    if (!w.resetAtEpoch) { out[0] = '\0'; return; }
+    const int32_t left = static_cast<int32_t>(w.resetAtEpoch - nowEpoch);
+    if (left <= 0) { snprintf(out, n, "Resets now"); return; }
+    if (left < 24 * 3600) {
+        snprintf(out, n, "Resets in %02d:%02d", (int)(left / 3600),
+                 (int)(left % 3600 / 60));
+    } else if (left < 7 * 86400) {
+        snprintf(out, n, "Resets in %dd %dh", (int)(left / 86400),
+                 (int)(left % 86400 / 3600));
+    } else {
+        time_t t = static_cast<time_t>(w.resetAtEpoch);
+        struct tm tmv;
+        gmtime_r(&t, &tmv);
+        char mon[4];
+        strftime(mon, sizeof mon, "%b", &tmv);
+        snprintf(out, n, "Resets on %s %d", mon, (int)tmv.tm_mday);
+    }
 }
 
 namespace parse {
