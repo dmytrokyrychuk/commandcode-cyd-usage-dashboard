@@ -84,7 +84,7 @@ def build_mockup(title, caption):
          timer it replaced is gone); emerald indicator over a transparent
          track, mockup shows 45% of the refresh cycle elapsed -->
     <rect x="0" y="0" width="144" height="5" fill="#{green}"/>
-{row_svg(0, "5-HOUR LIMIT", "43%", 10, "Resets in 42m", fill)}
+{row_svg(0, "5-HOUR LIMIT", "43%", 10, "Resets in 00:42", fill)}
 {row_svg(1, "WEEKLY LIMIT", "60%", 14, "Resets in 3d 0h", fill)}
 {row_svg(2, "MONTHLY LIMIT", "84%", 20, "Resets on Sep 1", warm)}
     <!-- d_bal: BOTTOM_LEFT 8,-4, montserrat_28 green -->
