@@ -33,7 +33,7 @@ ROLES = {
     "8b96a5": ("Row titles", "'5-HOUR LIMIT' / 'WEEKLY LIMIT' / 'MONTHLY LIMIT'"),
     "6b7280": ("Hint text", "reset countdowns, demo caption"),
     "38bdf8": ("Accent sky", "boot demo arc indicator, knob, demo %"),
-    "22c55e": ("OK / balance", "green status, balance text, heartbeat, progress bar"),
+    "22c55e": ("OK / progress", "green status, heartbeat, progress bar"),
     "fbbf24": ("Warning", "amber progress bar / >=70% bar fill, boot status text"),
     "ef4444": ("Critical", "red progress bar / >=90% bar fill, clamped '100%+' label"),
     "10b981": ("Bar fill", "emerald segment, usage < 70%"),
@@ -87,8 +87,6 @@ def build_mockup(title, caption):
 {row_svg(0, "5-HOUR LIMIT", "43%", 10, "Resets in 00:42", fill)}
 {row_svg(1, "WEEKLY LIMIT", "60%", 14, "Resets in 3d 0h", fill)}
 {row_svg(2, "MONTHLY LIMIT", "84%", 20, "Resets on Sep 1", warm)}
-    <!-- d_bal: BOTTOM_LEFT 8,-4, montserrat_28 green -->
-    <text x="8" y="229" font-size="24" font-weight="600" fill="#{green}">$18.42 left</text>
     <!-- fwdHint: BOTTOM_RIGHT -8,-8, montserrat_14 hint gray. The Sync pill
          moved to the info page (page 2 of the pager) - see build_info_mockup. -->
     <text x="312" y="229" text-anchor="end" font-size="12" fill="#{hint}">Info &#8594;</text>

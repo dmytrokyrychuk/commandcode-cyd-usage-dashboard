@@ -90,9 +90,7 @@ test/fixtures/*.json ──> cc::parse::* (src/cc_parse.cpp, REAL parser)
 - Degraded scenario (`--scenario degraded`): whoami + empty credits ->
   "n/a" values for weekly/monthly. Row 0 carries the >100% display-guard
   fixture (fiveHour 61.5/50 = 123%): the checker asserts a full red bar and
-  the "100%+" clamped label instead of the raw inflated number. The balance
-  label is created green and stays green even for "n/a" text (pre-existing
-  cosmetic quirk in `dashboard_refresh_cb`; the checker documents it).
+  the "100%+" clamped label instead of the raw inflated number.
 - `--frames N` also prints the LVGL pool report (total/used/frag): the
   firmware runs the identical widget code in a 32 KB pool, so this is the
   cheap early-warning for LV_MEM_SIZE pressure.
