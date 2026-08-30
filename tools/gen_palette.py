@@ -146,9 +146,9 @@ def build_info_mockup(title, caption, approx):
     <text x="8" y="19" font-size="12" letter-spacing="1" fill="#{title_g}">NETWORK</text>
 {card_svg(20, "WIFI SSID", "MyHome-5G", "")}
 {card_svg(82, "IP ADDRESS", "192.168.4.1", "AP - provisioning")}
-    <!-- i_btn: BOTTOM_RIGHT -8,-4, 90x30, bg 0x233043, rx 15 -->
-    <rect x="222" y="206" width="90" height="30" rx="15" fill="#{btnbg}"/>
-    <text x="267" y="224" text-anchor="middle" font-size="12" fill="#{text}">&#8635; Sync</text>
+    <!-- i_btn: BOTTOM_RIGHT -8,-4, 120x30, bg 0x233043, rx 15 -->
+    <rect x="192" y="206" width="120" height="30" rx="15" fill="#{btnbg}"/>
+    <text x="252" y="224" text-anchor="middle" font-size="12" fill="#{text}">&#8635; Refresh Now</text>
     <!-- backHint: BOTTOM_LEFT 8,-8, montserrat_14 hint gray -->
     <text x="8" y="229" font-size="12" fill="#{hint}">&#8592; Usage</text>
     </svg>

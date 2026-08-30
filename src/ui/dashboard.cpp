@@ -354,12 +354,14 @@ void buildDashboard() {
     i_ssid = make_info_card(pgInfo, "WIFI SSID", kRowsY, nullptr);
     i_ip = make_info_card(pgInfo, "IP ADDRESS", kRowsY + kRowH + kRowGap, &i_mode);
 
+    // "Refresh Now" needs ~85px of text at montserrat_14 next to the ~14px
+    // refresh icon, so the pill grew from 90 to 120 wide.
     lv_obj_t* i_btn = lv_btn_create(pgInfo);
-    lv_obj_set_size(i_btn, 90, 30);
+    lv_obj_set_size(i_btn, 120, 30);
     lv_obj_align(i_btn, LV_ALIGN_BOTTOM_RIGHT, -8, -4);
     lv_obj_set_style_bg_color(i_btn, lv_color_hex(kColBtn), 0);
     lv_obj_set_style_radius(i_btn, 15, 0);
-    lv_obj_t* i_bl = mk_lbl(i_btn, LV_SYMBOL_REFRESH " Sync", &lv_font_montserrat_14, kColPct);
+    lv_obj_t* i_bl = mk_lbl(i_btn, LV_SYMBOL_REFRESH " Refresh Now", &lv_font_montserrat_14, kColPct);
     lv_obj_center(i_bl);
     lv_obj_add_event_cb(i_btn, refresh_btn_cb, LV_EVENT_CLICKED, nullptr);
 

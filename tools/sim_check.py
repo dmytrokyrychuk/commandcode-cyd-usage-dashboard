@@ -154,14 +154,14 @@ def main():
         assert green > 20, f"balance text missing (green={green})"
         print(f"OK {w}x{h} green={green}")
 
-    # Sync pill (bg 0x233043, 90x30 at BOTTOM_RIGHT -8,-4 -> box 222..312 x
-    # 206..236). It moved to the info page; tol 4 keeps the near-neighbor
-    # card-border gray 0x232b38 (dG=5,dB=11) from false-positiving.
-    pill = count_near(w, img, 222, 312, 208, 234, (0x23, 0x30, 0x43), 4)
+    # "Refresh Now" pill (bg 0x233043, 120x30 at BOTTOM_RIGHT -8,-4 -> box
+    # 192..312 x 206..236). It moved to the info page; tol 4 keeps the near-
+    # neighbor card-border gray 0x232b38 (dG=5,dB=11) from false-positiving.
+    pill = count_near(w, img, 192, 312, 208, 234, (0x23, 0x30, 0x43), 4)
     if info:
-        assert pill > 300, f"sync pill missing from info page (navy={pill})"
+        assert pill > 400, f"refresh pill missing from info page (navy={pill})"
     else:
-        assert pill < 20, f"sync pill still on dashboard (navy={pill})"
+        assert pill < 20, f"refresh pill still on dashboard (navy={pill})"
     return 0
 
 
