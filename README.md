@@ -4,6 +4,10 @@ ESP32 "Cheap Yellow Display" (ESP32-2432S028R, 320x240 ILI9341 + XPT2046 touch)
 firmware that shows live CommandCode account usage on the touchscreen, with a
 built-in web UI for WiFi + API-token provisioning.
 
+![CYD on my desk](./docs/desk.png)
+
+![CYD close up](./docs/cyd.png)
+
 ## Build
 
 ```sh
