@@ -5,21 +5,62 @@ Firmware parses defensively: a missing or renamed field renders as "n/a", never 
 
 ## Endpoints
 
+All four are polled once per refresh cycle by `cc::runCycle()` in
+`src/cc_client.cpp`, in order: whoami first (its `org.id` becomes
+`?orgId=` for the other three), then credits, subscriptions, summary. Schemas
+below are as captured from live responses and pinned by the fixtures in
+`test/fixtures/`; the parser rules are in `src/cc_parse.cpp`.
+
 ### GET /alpha/whoami
 
-*(to be captured in Phase 4 with a real token)*
+No query params. Observed shape:
 
-### GET /alpha/billing/credits
+```json
+{ "org":  { "login": "acme-labs", "id": "org_9f8e7d" },
+  "user": { "userName": "dmytro", "keyName": "workstation" } }
+```
 
-*(to be captured in Phase 4)*
+Login falls back `org.login` -> `user.userName` -> `user.name`; key name falls
+back `keyName` -> `displayName` (`test/fixtures/whoami_user_only.json`).
 
-### GET /alpha/billing/subscriptions
+### GET /alpha/billing/credits?orgId=
 
-*(to be captured in Phase 4)*
+```json
+{ "credits": { "monthlyCredits": 69.99, "purchasedCredits": 5.0, "freeCredits": 1.0 },
+  "windowLimits": {
+    "fiveHour": { "used": 12.5, "cap": 50.0, "resetAt": 1786800000 },
+    "weekly":   { "used": 120.0, "cap": 200.0, "resetAt": "2026-09-02T00:00:00Z" } } }
+```
 
-### GET /alpha/usage/summary
+- `remainingCredits` is **not** in the response — derived as
+  monthly + purchased + free. All three absent -> section treated as missing
+  (renders "n/a", never 0).
+- `resetAt` is accepted as epoch seconds, epoch millis (`>= 1e12` -> /1000),
+  a numeric string, or ISO-8601 (`test/fixtures/credits_epochmillis.json`).
+- `used == 0 && cap == 0` is a sentinel meaning "window not applicable" -> skipped.
 
-*(to be captured in Phase 4)*
+### GET /alpha/billing/subscriptions?orgId=
+
+```json
+{ "data": { "planId": "goat", "status": "active",
+            "currentPeriodStart": "2026-08-01T00:00:00Z",
+            "currentPeriodEnd": "2026-09-01T00:00:00Z" } }
+```
+
+Only `.data.planId` and `.data.currentPeriodEnd` are read; either one alone
+keeps the section present (`test/fixtures/sub_no_plan.json` has neither
+planId nor periodEnd -> parse miss).
+
+### GET /alpha/usage/summary?orgId=
+
+```json
+{ "totalCost": 4.21, "totalCount": 873, "tokens": 1234567 }
+```
+
+Requires both `totalCost` and `totalCount`; token count appears as either
+`totalTokens` or `tokens` (`test/fixtures/summary_alt_tokens.json`). Note the
+client requests **without** `since` (see the spend-invariant-denominator
+assumption below).
 
 ## Auth
 
@@ -28,8 +69,10 @@ CommandCode CLI / Provider API. No cookies.
 
 ## Fallbacks
 
-- `https://api.commandcode.ai/internal/billing/credits`
-- `https://api.commandcode.ai/internal/usage/summary`
+Not implemented: the `/internal/billing/credits` and `/internal/usage/summary`
+paths floated as fallbacks in the original plan were never wired into
+`cc_client.cpp` — the client only ever calls `/alpha/*`. Kept here as a
+starting point should `/alpha/*` disappear.
 
 ## Dashboard conventions
 
