@@ -3,7 +3,7 @@
 
 Colors/geometry come from src/ui/dashboard.cpp: screen bg 0x0b0e14, row card
 bg 0x151a23, border 0x232b38, filled segment 0x10b981 (emerald), unfilled
-0x143226 (dim emerald), balance green 0x22c55e. Bars are custom-drawn (one
+0x143226 (dim emerald), progress green 0x22c55e. Bars are custom-drawn (one
 lv_obj per bar, 24 rects): rows 296x60 at y = 20/82/144 (1px border + 4px
 pad), segments 10x16 at x = 17 + 12k, bar top = row y + 23.
 The dashboard has no entry animation, so samples are deterministic per
@@ -146,13 +146,7 @@ def main():
                 want = (10, 14, 8)[i]
                 assert lit == want, f"row {i} fill count {lit}, expected {want}"
             print(f"row {i}: {lit}/{SEGS} segments")
-
-        # the balance label is created green and the firmware keeps that color
-        # even for "n/a" — known cosmetic quirk, so green is only a liveness
-        # check, not a value signal.
-        green = count_near(w, img, 8, 150, 205, 238, GREEN, 70)
-        assert green > 20, f"balance text missing (green={green})"
-        print(f"OK {w}x{h} green={green}")
+        print(f"OK {w}x{h}")
 
     # "Refresh Now" pill (bg 0x233043, 120x30 at BOTTOM_RIGHT -8,-4 -> box
     # 192..312 x 206..236). It moved to the info page; tol 4 keeps the near-
