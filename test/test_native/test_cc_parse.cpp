@@ -226,7 +226,11 @@ void test_reset_text_formats(void) {
     w.resetAtEpoch = 1788307200;
     TEST_ASSERT_EQUAL_STRING("Resets on Sep 2",
                              fmtAt(w, 1788307200 - 8 * 86400).c_str());
+    w.resetAtEpoch = now + 7 * 86400;          // exactly 7 d -> first date tick
+    TEST_ASSERT_EQUAL_STRING("Resets on Aug 22", fmtAt(w, now).c_str());
 
+    w.resetAtEpoch = now;                      // boundary: left == 0
+    TEST_ASSERT_EQUAL_STRING("Resets now", fmtAt(w, now).c_str());
     w.resetAtEpoch = now - 1;                  // past
     TEST_ASSERT_EQUAL_STRING("Resets now", fmtAt(w, now).c_str());
 

@@ -120,7 +120,9 @@ inline void resetText(const WindowLimit& w, uint32_t nowEpoch, char* out, size_t
     } else {
         time_t t = static_cast<time_t>(w.resetAtEpoch);
         struct tm tmv;
-        gmtime_r(&t, &tmv);
+        // 32-bit time_t (Arduino core 2.x): a post-2038 epoch goes negative
+        // and gmtime_r fails — show an empty caption, not garbage fields.
+        if (!gmtime_r(&t, &tmv)) { out[0] = '\0'; return; }
         char mon[4];
         strftime(mon, sizeof mon, "%b", &tmv);
         snprintf(out, n, "Resets on %s %d", mon, (int)tmv.tm_mday);
