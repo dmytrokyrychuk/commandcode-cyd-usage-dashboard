@@ -53,37 +53,13 @@ def from565(q):
     return (round(q[0] * 255 / 31), round(q[1] * 255 / 63), round(q[2] * 255 / 31))
 
 
-def clamp8(v):
-    return max(0, min(255, v))
-
-
-def panelify(h):
-    """Illustrative approximation of what a cheap ILI9341 shows for hex `h`:
-    RGB565 round-trip + a warm/magenta skew that grows as luminance drops
-    (low-gray channels track high on these panels). NOT a measured transfer
-    function - a teaching aid for the sim-vs-panel gap."""
-    r, g, b = rgb8(h)
-    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    if lum < 40:
-        dr, dg, db = 7, 1, 6
-    elif lum < 100:
-        dr, dg, db = 3, 1, 2
-    else:
-        dr, dg, db = 0, 0, 0
-    q = from565(to565(clamp8(r + dr), clamp8(g + dg), clamp8(b + db)))
-    return "%02x%02x%02x" % q
-
-
-
-
-def build_mockup(title, caption, approx):
+def build_mockup(title, caption):
     """Recreation of ui::buildDashboard() at native 320x240, geometry copied
     from src/ui/dashboard.cpp (positions/sizes in comments)."""
-    c = lambda h: panelify(h) if approx else h
-    screen, card, border = c("0b0e14"), c("151a23"), c("232b38")
-    text, muted, title_g, hint = c("e5e7eb"), c("9ca3af"), c("8b96a5"), c("6b7280")
-    green = c("22c55e")
-    fill, dim, warm, hot = c("10b981"), c("143226"), c("fbbf24"), c("ef4444")
+    screen, card, border = "0b0e14", "151a23", "232b38"
+    text, muted, title_g, hint = "e5e7eb", "9ca3af", "8b96a5", "6b7280"
+    green = "22c55e"
+    fill, dim, warm, hot = "10b981", "143226", "fbbf24", "ef4444"
 
     def row_svg(i, label, pct_txt, fill_n, reset_txt, colr):
         y = 20 + i * 62                      # kRowsY + i*(kRowH+kRowGap)
@@ -120,13 +96,12 @@ def build_mockup(title, caption, approx):
   </figure>"""
 
 
-def build_info_mockup(title, caption, approx):
+def build_info_mockup(title, caption):
     """Recreation of the info page (page 2 of buildDashboard()'s horizontal
     scroll-snap pager), geometry copied from src/ui/dashboard.cpp."""
-    c = lambda h: panelify(h) if approx else h
-    screen, card, border = c("0b0e14"), c("151a23"), c("232b38")
-    text, title_g, hint = c("e5e7eb"), c("8b96a5"), c("6b7280")
-    btnbg = c("233043")
+    screen, card, border = "0b0e14", "151a23", "232b38"
+    text, title_g, hint = "e5e7eb", "8b96a5", "6b7280"
+    btnbg = "233043"
 
     def card_svg(y, label, val, cap):
         cap_svg = (f'\n    <text x="17" y="{y + 54}" font-size="11" '
@@ -277,18 +252,14 @@ def main():
   scanned {today}.</p>
 
   <h2>Dashboard mockup</h2>
-  <p class="mocknote">The screen is a two-page horizontal scroll-snap pager: page 0 is
-  the usage dashboard below left, page 1 (swipe right, or tap the <b>Info &rarr;</b>
-  hint) is the network page below right &mdash; the Sync pill lives there now.</p>
+  <p class="mocknote">The screen is a two-page horizontal scroll-snap pager: page 0 (left) is
+  the usage dashboard, page 1 (swipe right, or tap the <b>Info &rarr;</b>
+  hint) is the network page &mdash; the Sync pill lives there now.</p>
   <div class="mocks">
 {build_mockup("Page 0: dashboard, as the sim renders it",
-              "exact hex from dashboard.cpp on a gamma-neutral display", approx=False)}
+              "exact hex from dashboard.cpp on a gamma-neutral display")}
 {build_info_mockup("Page 1: network info, as the sim renders it",
-                   "NETWORK header, SSID/IP cards, Sync pill", approx=False)}
-{build_mockup("Approx. what the CYD panel shows (dashboard)",
-              "same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)", approx=True)}
-{build_info_mockup("Approx. what the CYD panel shows (info page)",
-                   "same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)", approx=True)}
+                   "NETWORK header, SSID/IP cards, Sync pill")}
   </div>
   <p class="mocknote">Recreation of <code>ui::buildDashboard()</code> at native 320&times;240
   (2&times; zoom): geometry and colors copied from <code>src/ui/dashboard.cpp</code> &mdash;
@@ -296,13 +267,13 @@ def main():
   2&nbsp;px gaps (24&times;10&nbsp;+&nbsp;23&times;2&nbsp;=&nbsp;286&nbsp;px, verified against
   real <code>ccyd_sim</code> BMP captures), sample values 43&nbsp;% / 60&nbsp;% / 84&nbsp;%
   (last one amber, the &ge;70&nbsp;% threshold). <b>Status update (photo of this exact page vs.
-  the real CYD):</b> the panel&rsquo;s actual defect at the time was stronger than this warm-skew
-  model &mdash; gray arcs rendered <span style="color:#86efac"><b>bright green</b></span>, the navy
+  the real CYD):</b> the panel&rsquo;s actual defect at the time was stronger than the warm cast
+  modeled below &mdash; gray arcs rendered <span style="color:#86efac"><b>bright green</b></span>, the navy
   Sync button <span style="color:#fca5a5"><b>red</b></span>, and card bg a hard pink. Those are
   not gamma artifacts: they are the RGB565 <b>byteswap</b> fingerprint (0x232b38&rarr;(66,231,8)
   green, 0x233043&rarr;(140,4,8) red, 0x151a23&rarr;(197,130,132) pink &mdash; every channel
   matches the photo). Fixed at the flush site (<code>pushPixels(..., true)</code>); the low-gray
-  warm cast modeled on the right is a real but minor panel effect, kept here as the expected
+  warm cast modeled below is a real but minor panel effect, kept here as the expected
   residual difference between sim and hardware.</p>
 
   <h2>Swatches</h2>
@@ -313,13 +284,13 @@ def main():
   <h2>Why the sim and the physical panel disagree</h2>
   <div class="panel">
     <h3>1. What this comparison is for</h3>
-    <p>The left mockup is what the sim (and after the byteswap fix, the firmware's intent)
-    renders. The right one models the <i>residual</i> hardware effect that remains even with
-    correct pixel data: the dark ramp (<code>#0b0e14</code>&ndash;<code>#233043</code>) sits at
+    <p>The mockups above are what the sim (and after the byteswap fix, the firmware's intent)
+    renders. The residual hardware effect that remains even with correct pixel data: the dark
+    ramp (<code>#0b0e14</code>&ndash;<code>#233043</code>) sits at
     gray level 1&ndash;8 of 31 in RGB565, the bottom of the ILI9341 gamma curve, where cheap
     panels track low-grays slightly warm. That cast is real but mild — an order of magnitude
-    subtler than the byteswap bug the photo actually caught (section 2). If a side-by-side
-    still looks this warm after a correct flash, that is panel physics; if it looks
+    subtler than the byteswap bug the photo actually caught (section 2). If the panel still
+    looks warm after a correct flash, that is panel physics; if it looks
     <i>hue-rotated</i> (green grays, red navies), suspect data corruption again.</p>
     <div class="bars">
       <div class="bar" style="background:#{ch};color:#e5e7eb">intended&nbsp;&nbsp;#{ch.upper()}&nbsp;&nbsp;rgb({cr}, {cg}, {cb})</div>
@@ -347,8 +318,8 @@ def main():
           widget; every mismatch matched the computed byteswap prediction, not a gamma cast.</li>
       <li><b>Done &mdash; fix flashed:</b> <code>pushPixels(..., true)</code> built green and
           uploaded over /dev/ttyUSB0. Confirm on hardware: grays return to gray, Sync pill is
-          navy again, card bg reads blue-gray (possibly with the mild warm residual modeled on
-          the right mockup above).</li>
+          navy again, card bg reads blue-gray (possibly with the mild warm residual
+          described above).</li>
       <li><b>Still open (optional):</b> if the residual warm cast bothers you, raise the dark
           ramp &mdash; <code>#151a23 &rarr; #1e293b</code>, <code>#0b0e14 &rarr; #111827</code>
           &mdash; and bump <code>tools/sim_check.py</code>&rsquo;s card assertions to match.</li>

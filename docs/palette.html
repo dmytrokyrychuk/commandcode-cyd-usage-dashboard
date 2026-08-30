@@ -67,9 +67,9 @@
   scanned 2026-08-30.</p>
 
   <h2>Dashboard mockup</h2>
-  <p class="mocknote">The screen is a two-page horizontal scroll-snap pager: page 0 is
-  the usage dashboard below left, page 1 (swipe right, or tap the <b>Info &rarr;</b>
-  hint) is the network page below right &mdash; the Sync pill lives there now.</p>
+  <p class="mocknote">The screen is a two-page horizontal scroll-snap pager: page 0 (left) is
+  the usage dashboard, page 1 (swipe right, or tap the <b>Info &rarr;</b>
+  hint) is the network page &mdash; the Sync pill lives there now.</p>
   <div class="mocks">
 
   <figure class="mock">
@@ -133,68 +133,6 @@
     <text x="8" y="229" font-size="12" fill="#6b7280">&#8592; Usage</text>
     </svg>
   </figure>
-
-  <figure class="mock">
-    <figcaption><b>Approx. what the CYD panel shows (dashboard)</b><span>same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)</span></figcaption>
-    <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="Approx. what the CYD panel shows (dashboard)"
-         style="background:#100c19;image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
-    <!-- d_bar: 320x5 sync-progress strip pinned TOP_LEFT 0,0 (the header
-         timer it replaced is gone); emerald indicator over a transparent
-         track, mockup shows 45% of the refresh cycle elapsed -->
-    <rect x="0" y="0" width="144" height="5" fill="#21c65a"/>
-
-    <!-- row 0 at (12,20) 296x60 rx8 border 1 pad 4 -->
-    <rect x="12" y="20" width="296" height="60" rx="8" fill="#191829" stroke="#212d3a" stroke-width="1"/>
-    <text x="17" y="36" font-size="11" letter-spacing="1" fill="#8c96a5">5-HOUR LIMIT</text>
-    <text x="303" y="36" font-size="11" text-anchor="end" fill="#e6e7ef">43%</text>
-    <rect x="17" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="29" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="41" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="53" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="65" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="77" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="89" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="101" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="113" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="125" y="43" width="10" height="16" rx="2" fill="#10ba84"/><rect x="137" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="149" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="161" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="173" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="185" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="197" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="209" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="221" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="233" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="245" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="257" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="269" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="281" y="43" width="10" height="16" rx="2" fill="#103129"/><rect x="293" y="43" width="10" height="16" rx="2" fill="#103129"/>
-    <text x="17" y="70" font-size="11" fill="#6b7184">Resets in 42m</text>
-
-    <!-- row 1 at (12,82) 296x60 rx8 border 1 pad 4 -->
-    <rect x="12" y="82" width="296" height="60" rx="8" fill="#191829" stroke="#212d3a" stroke-width="1"/>
-    <text x="17" y="98" font-size="11" letter-spacing="1" fill="#8c96a5">WEEKLY LIMIT</text>
-    <text x="303" y="98" font-size="11" text-anchor="end" fill="#e6e7ef">60%</text>
-    <rect x="17" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="29" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="41" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="53" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="65" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="77" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="89" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="101" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="113" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="125" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="137" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="149" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="161" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="173" y="105" width="10" height="16" rx="2" fill="#10ba84"/><rect x="185" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="197" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="209" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="221" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="233" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="245" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="257" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="269" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="281" y="105" width="10" height="16" rx="2" fill="#103129"/><rect x="293" y="105" width="10" height="16" rx="2" fill="#103129"/>
-    <text x="17" y="132" font-size="11" fill="#6b7184">Resets in 3d 0h</text>
-
-    <!-- row 2 at (12,144) 296x60 rx8 border 1 pad 4 -->
-    <rect x="12" y="144" width="296" height="60" rx="8" fill="#191829" stroke="#212d3a" stroke-width="1"/>
-    <text x="17" y="160" font-size="11" letter-spacing="1" fill="#8c96a5">MONTHLY LIMIT</text>
-    <text x="303" y="160" font-size="11" text-anchor="end" fill="#e6e7ef">84%</text>
-    <rect x="17" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="29" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="41" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="53" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="65" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="77" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="89" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="101" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="113" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="125" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="137" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="149" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="161" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="173" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="185" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="197" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="209" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="221" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="233" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="245" y="167" width="10" height="16" rx="2" fill="#ffbe21"/><rect x="257" y="167" width="10" height="16" rx="2" fill="#103129"/><rect x="269" y="167" width="10" height="16" rx="2" fill="#103129"/><rect x="281" y="167" width="10" height="16" rx="2" fill="#103129"/><rect x="293" y="167" width="10" height="16" rx="2" fill="#103129"/>
-    <text x="17" y="194" font-size="11" fill="#6b7184">Resets on Sep 1</text>
-    <!-- d_bal: BOTTOM_LEFT 8,-4, montserrat_28 green -->
-    <text x="8" y="229" font-size="24" font-weight="600" fill="#21c65a">$18.42 left</text>
-    <!-- fwdHint: BOTTOM_RIGHT -8,-8, montserrat_14 hint gray. The Sync pill
-         moved to the info page (page 2 of the pager) - see build_info_mockup. -->
-    <text x="312" y="229" text-anchor="end" font-size="12" fill="#6b7184">Info &#8594;</text>
-    </svg>
-  </figure>
-
-  <figure class="mock">
-    <figcaption><b>Approx. what the CYD panel shows (info page)</b><span>same pixels + typical ILI9341 low-gray warm skew (illustrative, not measured)</span></figcaption>
-    <svg viewBox="0 0 320 240" width="640" height="480" role="img" aria-label="Approx. what the CYD panel shows (info page)"
-         style="background:#100c19;image-rendering:auto" xmlns="http://www.w3.org/2000/svg">
-    <!-- ih: TOP_LEFT 8,4, montserrat_14, letter-spacing 1 -->
-    <text x="8" y="19" font-size="12" letter-spacing="1" fill="#8c96a5">NETWORK</text>
-
-    <!-- make_info_card at (12,20) 296x60 rx8 border 1 pad 4 -->
-    <rect x="12" y="20" width="296" height="60" rx="8" fill="#191829" stroke="#212d3a" stroke-width="1"/>
-    <text x="17" y="36" font-size="11" letter-spacing="1" fill="#8c96a5">WIFI SSID</text>
-    <text x="17" y="58" font-size="13" fill="#e6e7ef">MyHome-5G</text>
-
-    <!-- make_info_card at (12,82) 296x60 rx8 border 1 pad 4 -->
-    <rect x="12" y="82" width="296" height="60" rx="8" fill="#191829" stroke="#212d3a" stroke-width="1"/>
-    <text x="17" y="98" font-size="11" letter-spacing="1" fill="#8c96a5">IP ADDRESS</text>
-    <text x="17" y="120" font-size="13" fill="#e6e7ef">192.168.4.1</text>
-    <text x="17" y="136" font-size="11" fill="#6b7184">AP - provisioning</text>
-    <!-- i_btn: BOTTOM_RIGHT -8,-4, 120x30, bg 0x233043, rx 15 -->
-    <rect x="192" y="206" width="120" height="30" rx="15" fill="#213142"/>
-    <text x="252" y="224" text-anchor="middle" font-size="12" fill="#e6e7ef">&#8635; Refresh Now</text>
-    <!-- backHint: BOTTOM_LEFT 8,-8, montserrat_14 hint gray -->
-    <text x="8" y="229" font-size="12" fill="#6b7184">&#8592; Usage</text>
-    </svg>
-  </figure>
   </div>
   <p class="mocknote">Recreation of <code>ui::buildDashboard()</code> at native 320&times;240
   (2&times; zoom): geometry and colors copied from <code>src/ui/dashboard.cpp</code> &mdash;
@@ -202,13 +140,13 @@
   2&nbsp;px gaps (24&times;10&nbsp;+&nbsp;23&times;2&nbsp;=&nbsp;286&nbsp;px, verified against
   real <code>ccyd_sim</code> BMP captures), sample values 43&nbsp;% / 60&nbsp;% / 84&nbsp;%
   (last one amber, the &ge;70&nbsp;% threshold). <b>Status update (photo of this exact page vs.
-  the real CYD):</b> the panel&rsquo;s actual defect at the time was stronger than this warm-skew
-  model &mdash; gray arcs rendered <span style="color:#86efac"><b>bright green</b></span>, the navy
+  the real CYD):</b> the panel&rsquo;s actual defect at the time was stronger than the warm cast
+  modeled below &mdash; gray arcs rendered <span style="color:#86efac"><b>bright green</b></span>, the navy
   Sync button <span style="color:#fca5a5"><b>red</b></span>, and card bg a hard pink. Those are
   not gamma artifacts: they are the RGB565 <b>byteswap</b> fingerprint (0x232b38&rarr;(66,231,8)
   green, 0x233043&rarr;(140,4,8) red, 0x151a23&rarr;(197,130,132) pink &mdash; every channel
   matches the photo). Fixed at the flush site (<code>pushPixels(..., true)</code>); the low-gray
-  warm cast modeled on the right is a real but minor panel effect, kept here as the expected
+  warm cast modeled below is a real but minor panel effect, kept here as the expected
   residual difference between sim and hardware.</p>
 
   <h2>Swatches</h2>
@@ -410,13 +348,13 @@
   <h2>Why the sim and the physical panel disagree</h2>
   <div class="panel">
     <h3>1. What this comparison is for</h3>
-    <p>The left mockup is what the sim (and after the byteswap fix, the firmware's intent)
-    renders. The right one models the <i>residual</i> hardware effect that remains even with
-    correct pixel data: the dark ramp (<code>#0b0e14</code>&ndash;<code>#233043</code>) sits at
+    <p>The mockups above are what the sim (and after the byteswap fix, the firmware's intent)
+    renders. The residual hardware effect that remains even with correct pixel data: the dark
+    ramp (<code>#0b0e14</code>&ndash;<code>#233043</code>) sits at
     gray level 1&ndash;8 of 31 in RGB565, the bottom of the ILI9341 gamma curve, where cheap
     panels track low-grays slightly warm. That cast is real but mild — an order of magnitude
-    subtler than the byteswap bug the photo actually caught (section 2). If a side-by-side
-    still looks this warm after a correct flash, that is panel physics; if it looks
+    subtler than the byteswap bug the photo actually caught (section 2). If the panel still
+    looks warm after a correct flash, that is panel physics; if it looks
     <i>hue-rotated</i> (green grays, red navies), suspect data corruption again.</p>
     <div class="bars">
       <div class="bar" style="background:#151a23;color:#e5e7eb">intended&nbsp;&nbsp;#151A23&nbsp;&nbsp;rgb(21, 26, 35)</div>
@@ -444,8 +382,8 @@
           widget; every mismatch matched the computed byteswap prediction, not a gamma cast.</li>
       <li><b>Done &mdash; fix flashed:</b> <code>pushPixels(..., true)</code> built green and
           uploaded over /dev/ttyUSB0. Confirm on hardware: grays return to gray, Sync pill is
-          navy again, card bg reads blue-gray (possibly with the mild warm residual modeled on
-          the right mockup above).</li>
+          navy again, card bg reads blue-gray (possibly with the mild warm residual
+          described above).</li>
       <li><b>Still open (optional):</b> if the residual warm cast bothers you, raise the dark
           ramp &mdash; <code>#151a23 &rarr; #1e293b</code>, <code>#0b0e14 &rarr; #111827</code>
           &mdash; and bump <code>tools/sim_check.py</code>&rsquo;s card assertions to match.</li>
