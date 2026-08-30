@@ -55,8 +55,6 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
 <h2>CommandCode</h2>
 <label for="tok">API token <small id="tokHint"></small></label>
 <input id="tok" type="password" placeholder="user_…" autocomplete="off">
-<label for="ref">Refresh interval (seconds, min 15)</label>
-<input id="ref" type="number" min="15" max="3600" value="60">
 <button id="btnTok">Save token</button>
 <button class="sec" id="btnTest">Test token now</button>
 <div class="msg" id="mTok"></div>
@@ -72,6 +70,9 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
 <label for="idle">Screen timeout (minutes, 0 = always on)</label>
 <input id="idle" type="number" min="0" max="255" step="1" value="0">
 <button class="sec" id="btnIdle">Save display setting</button>
+<label for="ref">Refresh interval (seconds, 15-3600)</label>
+<input id="ref" type="number" min="15" max="3600" step="1" value="60">
+<button class="sec" id="btnRef">Save refresh interval</button>
 <label for="fw">OTA firmware (.bin from pio run)</label>
 <input id="fw" type="file" accept=".bin">
 <button class="sec" id="btnOta">Upload &amp; flash firmware</button>
@@ -130,8 +131,11 @@ $('btnWifi').onclick=async()=>{
 };
 $('btnTok').onclick=()=>{const t=$('tok').value.trim();
   if(!t)return set('mTok','paste a token first','err');
-  post('/api/token',{token:t,refresh:+$('ref').value||60},'mTok').then(ok=>{if(ok)$('tok').value=''})};
+  post('/api/token',{token:t},'mTok').then(ok=>{if(ok)$('tok').value=''})};
 $('btnTest').onclick=()=>post('/api/test',{token:$('tok').value.trim()},'mTok');
+$('btnRef').onclick=()=>{const n=Math.max(15,Math.min(3600,+$('ref').value||60));
+  $('ref').value=n;
+  post('/api/refresh',{sec:n},'mDev').then(ok=>{if(ok)$('ref').blur()})};
 $('btnIdle').onclick=()=>{post('/api/display',{idle:Math.max(0,Math.min(255,+$('idle').value||0))},'mDev')};
 $('btnAuth').onclick=async()=>{
   const u=$('wu').value.trim(),p=$('wp').value;
