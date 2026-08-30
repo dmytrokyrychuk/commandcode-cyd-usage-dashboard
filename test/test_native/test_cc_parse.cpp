@@ -204,32 +204,40 @@ void test_reset_text_formats(void) {
     const uint32_t now = 1786800000;  // arbitrary fixed "now"
     WindowLimit w;
     w.present = true;
-    w.resetAtEpoch = now;
 
-    w.resetAtEpoch = now + 30;                 // sub-minute floors to 00:00
-    TEST_ASSERT_EQUAL_STRING("Resets in 00:00", fmtAt(w, now).c_str());
+    // < 1 h -> minutes
+    w.resetAtEpoch = now + 30;                 // sub-minute floors to 0m
+    TEST_ASSERT_EQUAL_STRING("Resets in 0m", fmtAt(w, now).c_str());
     w.resetAtEpoch = now + 42 * 60;
-    TEST_ASSERT_EQUAL_STRING("Resets in 00:42", fmtAt(w, now).c_str());
-    w.resetAtEpoch = now + 3 * 3600 + 41 * 60;
-    TEST_ASSERT_EQUAL_STRING("Resets in 03:41", fmtAt(w, now).c_str());
-    w.resetAtEpoch = now + 86399;              // 23:59:59 still HH:MM
-    TEST_ASSERT_EQUAL_STRING("Resets in 23:59", fmtAt(w, now).c_str());
+    TEST_ASSERT_EQUAL_STRING("Resets in 42m", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 3599;               // top of the minutes band
+    TEST_ASSERT_EQUAL_STRING("Resets in 59m", fmtAt(w, now).c_str());
 
-    w.resetAtEpoch = now + 86400;              // exactly 24 h -> day form
+    // < 1 d -> "Xh Xm" (unpadded, space-separated)
+    w.resetAtEpoch = now + 3600;               // 1 h boundary
+    TEST_ASSERT_EQUAL_STRING("Resets in 1h 0m", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 3 * 3600 + 41 * 60;
+    TEST_ASSERT_EQUAL_STRING("Resets in 3h 41m", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 86399;              // 23h59m59s
+    TEST_ASSERT_EQUAL_STRING("Resets in 23h 59m", fmtAt(w, now).c_str());
+
+    // < 7 d -> "Xd Xh"
+    w.resetAtEpoch = now + 86400;              // exactly 1 d boundary
     TEST_ASSERT_EQUAL_STRING("Resets in 1d 0h", fmtAt(w, now).c_str());
-    w.resetAtEpoch = now + 90060;              // 25h01m
+    w.resetAtEpoch = now + 90060;              // 25h01m -> still day form
     TEST_ASSERT_EQUAL_STRING("Resets in 1d 1h", fmtAt(w, now).c_str());
     w.resetAtEpoch = now + 6 * 86400 + 23 * 3600;
     TEST_ASSERT_EQUAL_STRING("Resets in 6d 23h", fmtAt(w, now).c_str());
 
-    // >= 7 days: absolute date, UTC. reset = 2026-09-02T00:00Z.
-    w.resetAtEpoch = 1788307200;
+    // >= 7 days: absolute UTC date (unchanged by v2)
+    w.resetAtEpoch = 1788307200;               // 2026-09-02T00:00Z
     TEST_ASSERT_EQUAL_STRING("Resets on Sep 2",
                              fmtAt(w, 1788307200 - 8 * 86400).c_str());
     w.resetAtEpoch = now + 7 * 86400;          // exactly 7 d -> first date tick
     TEST_ASSERT_EQUAL_STRING("Resets on Aug 22", fmtAt(w, now).c_str());
 
-    w.resetAtEpoch = now;                      // boundary: left == 0
+    // Sentinels (unchanged by v2)
+    w.resetAtEpoch = now;                      // left == 0 boundary
     TEST_ASSERT_EQUAL_STRING("Resets now", fmtAt(w, now).c_str());
     w.resetAtEpoch = now - 1;                  // past
     TEST_ASSERT_EQUAL_STRING("Resets now", fmtAt(w, now).c_str());
