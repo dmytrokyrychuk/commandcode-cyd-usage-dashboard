@@ -1,9 +1,11 @@
 /**
  * cc_client.cpp — HTTPS polling of the CommandCode alpha usage endpoints.
  *
- * One BearSSL connection per request (cheap: 4 reqs/cycle, ~10 s). Trust
- * anchor: GTS Root R4 (see src/cc_ca.h). The whole cycle is time-budgeted at
- * 20 s; individual requests at 8 s.
+ * One fresh BearSSL session per request: the shared-client keep-alive path
+ * misread server-closed TLS sessions (HTTPClient -1 CONNECTION_REFUSED on
+ * every request after the second), so subscriptions/summary were lost most
+ * cycles. Trust anchor: GTS Root R4 (see src/cc_ca.h). The whole cycle is
+ * time-budgeted at 20 s; individual requests at 8 s.
  */
 #include "cc_client.h"
 
@@ -36,10 +38,13 @@ void publish(const UsageSnapshot& s) {
     xSemaphoreGive(g_mutex);
 }
 
-// Fetch one endpoint. Returns HTTP status (0 = transport failure).
+// Fetch one endpoint over a dedicated TLS session. Returns HTTP status
+// (0 = begin() failure, negative = HTTPClient transport error).
 // Body lands in `body` (caller-owned, cleared here).
-int fetch(WiFiClientSecure& tls, const String& token, const String& pathWithQuery,
-          String& body) {
+int fetch(const String& token, const String& pathWithQuery, String& body) {
+    WiFiClientSecure tls;
+    tls.setCACert(CC_CA_PEM);  // PROGMEM is flash-mapped on ESP32; BearSSL
+                               // reads it at handshake time
     HTTPClient http;
     http.setConnectTimeout(kHttpTimeoutMs);
     http.setTimeout(kHttpTimeoutMs);
@@ -65,24 +70,21 @@ void runCycle() {
     const String token = config::current().apiToken;   // String copy under lock
     config::unlockConfig();
 
-    WiFiClientSecure tls;
-    tls.setCACert(CC_CA_PEM);  // PROGMEM is flash-mapped on ESP32; BearSSL
-                               // reads it at handshake time
-
     bool anyOk = false, anyMiss = false;
     bool authDead = false, transportDead = false;
 
     auto note = [&](int code, bool parsed) {
         if (code == 401 || code == 403) authDead = true;
-        else if (code == 0) transportDead = true;
+        else if (code <= 0) transportDead = true;  // 0/negative: TCP/TLS/DNS loss
         else if (parsed) anyOk = true;
-        else anyMiss = true;
+        else anyMiss = true;                       // 404/429/5xx or parse miss
     };
 
     String body;
 
     // 1) whoami — hard prerequisite for orgId
-    int code = fetch(tls, token, "/alpha/whoami", body);
+    int code = fetch(token, "/alpha/whoami", body);
+    if (code != 200) Serial.printf("[cc] whoami -> %d\n", code);
     if (code == 200) {
         if (!parse::whoami(body.c_str(), body.length(), s)) anyMiss = true;
         else anyOk = true;
@@ -94,18 +96,21 @@ void runCycle() {
     // 2) credits + subscriptions
     if (!authDead) {
         body = "";
-        code = fetch(tls, token, "/alpha/billing/credits" + q, body);
+        code = fetch(token, "/alpha/billing/credits" + q, body);
+        if (code != 200) Serial.printf("[cc] credits -> %d\n", code);
         note(code, code == 200 && parse::credits(body.c_str(), body.length(), s));
 
         body = "";
-        code = fetch(tls, token, "/alpha/billing/subscriptions" + q, body);
+        code = fetch(token, "/alpha/billing/subscriptions" + q, body);
+        if (code != 200) Serial.printf("[cc] subs -> %d\n", code);
         note(code, code == 200 && parse::subscription(body.c_str(), body.length(), s));
     }
 
     // 3) summary (needs period start as `since`; tolerate absence)
     if (!authDead) {
         body = "";
-        code = fetch(tls, token, "/alpha/usage/summary" + q, body);
+        code = fetch(token, "/alpha/usage/summary" + q, body);
+        if (code != 200) Serial.printf("[cc] summary -> %d\n", code);
         note(code, code == 200 && parse::summary(body.c_str(), body.length(), s));
     }
 
@@ -201,12 +206,10 @@ void requestRefresh() { g_refreshNow = true; }
 
 Status testToken(const String& token) {
     if (token.isEmpty()) return Status::AuthInvalid;
-    WiFiClientSecure tls;
-    tls.setCACert(CC_CA_PEM);
     String body;
-    const int code = fetch(tls, token, "/alpha/whoami", body);
+    const int code = fetch(token, "/alpha/whoami", body);
     if (code == 401 || code == 403) return Status::AuthInvalid;
-    if (code == 0) return Status::Unreachable;
+    if (code <= 0) return Status::Unreachable;
     UsageSnapshot probe;
     return parse::whoami(body.c_str(), body.length(), probe) ? Status::Ok
                                                              : Status::ParseFail;
