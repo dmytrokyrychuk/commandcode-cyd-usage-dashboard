@@ -51,8 +51,8 @@ config. See `docs/simulator.md`.
 
 ## Status
 
-Finished personal firmware — all phases are running on the desk panel pictured
-above: live CommandCode usage polling (4 endpoints + fallbacks, defensive
+Finished personal firmware — everything below runs on the desk panel pictured
+above: live CommandCode usage polling (4 endpoints, defensive
 parser), two-page swipeable dashboard, WiFi/token provisioning web UI with
 captive portal, OTA updates, and SNTP-synced reset countdowns. The CommandCode
 endpoints are unofficial; if they change, the fixtures in `test/fixtures/` and
