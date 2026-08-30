@@ -9,6 +9,7 @@
 #include "net.h"
 
 #include <WiFi.h>
+#include <time.h>
 
 #include "config.h"
 
@@ -22,10 +23,24 @@ constexpr uint32_t kJoinDeadlineMs = 10000;
 constexpr uint32_t kRetryBaseMs = 5000;
 constexpr uint8_t kMaxJoinAttempts = 6;
 
+// SNTP after the first STA connect. Until this lands, time() reads 1970
+// (and BearSSL may have nudged it to a cert's notBefore — months off),
+// which inflates every resetAt-now delta into the >=7d date branch of
+// cc::resetText ("Resets on <date>" instead of a live countdown).
+// Offset 0/0 on purpose: every consumer (countdowns, last-sync, progress)
+// is pure epoch math and the date fallback renders UTC — a local zone
+// would make only that one branch inconsistent, so none is set.
+void startTime() {
+    configTime(0, 0, "pool.ntp.org", "time.google.com");
+    Serial.println("[net] SNTP started (UTC)");
+}
+
 Mode g_mode = Mode::Idle;
 uint8_t g_joinAttempts = 0;
 uint32_t g_deadlineMs = 0;    // join attempt expires at this millis()
 bool g_waitingRetry = false;  // in backoff window, not actively joining
+bool g_timeStarted = false;   // one-shot configTime guard
+bool g_timeReported = false;  // serial proof-of-sync printed once
 
 uint32_t g_lastPollMs = 0;
 
@@ -87,6 +102,7 @@ void poll() {
             if (WiFi.status() == WL_CONNECTED) {
                 g_mode = Mode::STA_Connected;
                 g_joinAttempts = 0;
+                if (!g_timeStarted) { g_timeStarted = true; startTime(); }
                 Serial.printf("[net] connected: %s rssi=%d\n",
                               WiFi.localIP().toString().c_str(), WiFi.RSSI());
                 break;
@@ -112,6 +128,22 @@ void poll() {
                 scheduleRetry(now);  // falls through to Idle/backoff or AP
                 if (g_mode == Mode::AP_Provisioning) break;
                 g_mode = Mode::Idle;
+                break;
+            }
+            // One-shot proof that SNTP landed (>1.7e9 = past 2023; 1970 or a
+            // cert-notBefore default fails this) — the reset countdowns are
+            // only honest after this line appears.
+            if (g_timeStarted && !g_timeReported) {
+                const time_t t = time(nullptr);
+                if (static_cast<uint32_t>(t) > 1700000000u) {
+                    g_timeReported = true;
+                    char iso[24];
+                    struct tm tmv;
+                    if (gmtime_r(&t, &tmv)) {
+                        strftime(iso, sizeof iso, "%Y-%m-%dT%H:%M:%SZ", &tmv);
+                        Serial.printf("[net] time synced: %s\n", iso);
+                    }
+                }
             }
             break;
         case Mode::AP_Provisioning:
