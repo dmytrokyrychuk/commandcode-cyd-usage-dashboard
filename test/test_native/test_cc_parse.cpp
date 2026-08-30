@@ -193,7 +193,7 @@ void test_summary_alt_tokens_key(void) {
     TEST_ASSERT_EQUAL_UINT32(1234567, s.totalTokens);
 }
 
-// --- resetText: "Resets in HH:MM" under 24 h -------------------------------
+// --- resetText: relative ladder Xm / Xh Xm / Xd Xh under 7 d ---------------
 static std::string fmtAt(const WindowLimit& w, uint32_t now) {
     char buf[24];
     cc::resetText(w, now, buf, sizeof buf);
@@ -227,6 +227,8 @@ void test_reset_text_formats(void) {
     w.resetAtEpoch = now + 90060;              // 25h01m -> still day form
     TEST_ASSERT_EQUAL_STRING("Resets in 1d 1h", fmtAt(w, now).c_str());
     w.resetAtEpoch = now + 6 * 86400 + 23 * 3600;
+    TEST_ASSERT_EQUAL_STRING("Resets in 6d 23h", fmtAt(w, now).c_str());
+    w.resetAtEpoch = now + 7 * 86400 - 1;      // top of the day band
     TEST_ASSERT_EQUAL_STRING("Resets in 6d 23h", fmtAt(w, now).c_str());
 
     // >= 7 days: absolute UTC date (unchanged by v2)
