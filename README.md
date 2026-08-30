@@ -51,6 +51,9 @@ config. See `docs/simulator.md`.
 
 ## Status
 
-Phase 1: display + touch bring-up with an animated demo gauge. See
-`.hermes/plans/` for the full roadmap; `docs/api-notes.md` for the (unofficial)
-CommandCode endpoint schemas captured in later phases.
+Finished personal firmware — all phases are running on the desk panel pictured
+above: live CommandCode usage polling (4 endpoints + fallbacks, defensive
+parser), two-page swipeable dashboard, WiFi/token provisioning web UI with
+captive portal, OTA updates, and SNTP-synced reset countdowns. The CommandCode
+endpoints are unofficial; if they change, the fixtures in `test/fixtures/` and
+`docs/api-notes.md` are where drift shows up first.
