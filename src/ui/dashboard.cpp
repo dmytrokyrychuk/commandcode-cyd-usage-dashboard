@@ -102,28 +102,6 @@ const char* pctOrNA(const cc::WindowLimit& w, char* out, size_t n) {
     return out;
 }
 
-// "Resets in 42m" / "Resets in 3h41m" / "Resets in 6d 23h" / "Resets on Sep 2".
-// ASCII only: built-in Montserrat lacks em-dash/middot glyphs (see cd07b90).
-void d_resetText(const cc::WindowLimit& w, char* out, size_t n) {
-    if (!w.present) { snprintf(out, n, "n/a"); return; }
-    if (!w.resetAtEpoch) { out[0] = '\0'; return; }
-    const int32_t left = static_cast<int32_t>(w.resetAtEpoch - (uint32_t)time(nullptr));
-    if (left <= 0) { snprintf(out, n, "Resets now"); return; }
-    if (left < 3600) snprintf(out, n, "Resets in %dm", (int)(left / 60));
-    else if (left < 48 * 3600) snprintf(out, n, "Resets in %dh%02dm",
-                                        (int)(left / 3600), (int)(left % 3600 / 60));
-    else if (left < 7 * 86400) snprintf(out, n, "Resets in %dd %dh",
-                                        (int)(left / 86400), (int)(left % 86400 / 3600));
-    else {
-        time_t t = static_cast<time_t>(w.resetAtEpoch);
-        struct tm tmv;
-        gmtime_r(&t, &tmv);
-        char mon[4];
-        strftime(mon, sizeof mon, "%b", &tmv);
-        snprintf(out, n, "Resets on %s %d", mon, (int)tmv.tm_mday);
-    }
-}
-
 lv_obj_t* mk_lbl(lv_obj_t* parent, const char* txt, const lv_font_t* font, uint32_t col) {
     lv_obj_t* l = lv_label_create(parent);
     lv_label_set_text(l, txt);
@@ -270,7 +248,7 @@ void renderRow(int idx, const cc::WindowLimit& w) {
         lv_obj_invalidate(row.bar);
     }
 
-    d_resetText(w, buf, sizeof buf);
+    cc::resetText(w, (uint32_t)time(nullptr), buf, sizeof buf);
     lv_label_set_text(row.reset, buf);
 }
 
