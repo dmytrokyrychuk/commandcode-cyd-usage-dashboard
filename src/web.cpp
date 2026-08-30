@@ -215,6 +215,22 @@ void handleDisplayPost(AsyncWebServerRequest* r, JsonVariant body) {
     jsonOk(r, idle ? "screen will blank after timeout" : "screen always on");
 }
 
+void handleRefreshPost(AsyncWebServerRequest* r, JsonVariant body) {
+    if (gate(r)) return;
+    if (!body["sec"].is<uint32_t>())
+        return jsonErr(r, 400, "sec must be an integer (seconds, 15-3600)");
+    const uint32_t sec = body["sec"];
+    if (sec < 15 || sec > 3600)
+        return jsonErr(r, 400, "refresh must be 15-3600 seconds");
+    // Skip the NVS write when unchanged — every save() commits all keys.
+    if (sec == config::snapshot().refreshSec) return jsonOk(r, "unchanged");
+    if (!config::update([sec](config::DeviceConfig& c) {
+            c.refreshSec = static_cast<uint16_t>(sec);
+        }))
+        return jsonErr(r, 500, "NVS write failed");
+    jsonOk(r, "refresh interval saved");
+}
+
 void handleTestPost(AsyncWebServerRequest* r, JsonVariant body) {
     if (gate(r)) return;
     String tok = body["token"] | "";
@@ -321,6 +337,9 @@ void begin() {
     auto* dh = new AsyncCallbackJsonWebHandler(
         "/api/display", [](AsyncWebServerRequest* r, JsonVariant& v) { handleDisplayPost(r, v); });
     g_server->addHandler(dh);
+    auto* rh = new AsyncCallbackJsonWebHandler(
+        "/api/refresh", [](AsyncWebServerRequest* r, JsonVariant& v) { handleRefreshPost(r, v); });
+    g_server->addHandler(rh);
 
     g_server->onNotFound(handleNotFound);
     g_server->begin();
